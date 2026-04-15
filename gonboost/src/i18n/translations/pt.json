@@ -1,0 +1,78 @@
+{
+  "seo": {
+    "defaultTitle": "BoostPro - Serviços Profissionais de Boosting",
+    "defaultDescription": "Melhore seu rank em League of Legends, Valorant e mais. Serviços seguros e profissionais."
+  },
+  "common": {
+    "welcome": "Bem-vindo",
+    "login": "Entrar",
+    "logout": "Sair",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "create": "Criar",
+    "services": "Serviços",
+    "orders": "Pedidos",
+    "dashboard": "Painel",
+    "users": "Usuários"
+  },
+  "services": {
+    "title": "Gerenciamento de Serviços",
+    "description": "Gerencie todos os seus serviços de boosting",
+    "createService": "Criar Serviço",
+    "editService": "Editar Serviço",
+    "serviceName": "Nome do Serviço",
+    "price": "Preço",
+    "game": "Jogo",
+    "category": "Categoria",
+    "categories": {
+      "ranked": "Boost de Ranqueada",
+      "placement": "Placements",
+      "coaching": "Coaching",
+      "wins": "Boost de Vitórias",
+      "arena": "Arena",
+      "duo": "Duo Queue"
+    },
+    "features": {
+      "professional": "Booster Profissional",
+      "support": "Suporte 24/7",
+      "payment": "Pagamento Seguro",
+      "tracking": "Acompanhamento ao Vivo",
+      "confidential": "Serviço Confidencial"
+    },
+    "otherGame": "Outro Jogo"
+  },
+  "dashboard": {
+    "title": "Painel de Controle",
+    "welcome": "Bem-vindo de volta, {{name}}!",
+    "stats": "Estatísticas",
+    "recentOrders": "Pedidos Recentes"
+  },
+  "navigation": {
+    "home": "Início",
+    "services": "Serviços",
+    "myOrders": "Meus Pedidos",
+    "support": "Suporte",
+    "account": "Conta",
+    "dashboard": "Painel",
+    "myProfile": "Meu Perfil",
+    "boosterPanel": "Painel do Booster",
+    "adminPanel": "Painel Admin",
+    "logout": "Sair",
+    "login": "Entrar",
+    "register": "Registrar"
+  },
+  "languages": {
+    "english": "Inglês",
+    "spanish": "Espanhol",
+    "portuguese": "Português",
+    "russian": "Russo"
+  },
+  "admin": {
+    "errors": {
+      "loadServices": "Erro carregando serviços: ",
+      "missingFields": "Campos obrigatórios faltando: "
+    }
+  }
+}

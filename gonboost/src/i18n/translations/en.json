@@ -1,0 +1,78 @@
+{
+  "seo": {
+    "defaultTitle": "BoostPro - Professional Boosting Services",
+    "defaultDescription": "Improve your rank in League of Legends, Valorant and more. Safe and professional services."
+  },
+  "common": {
+    "welcome": "Welcome",
+    "login": "Login",
+    "logout": "Logout",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "services": "Services",
+    "orders": "Orders",
+    "dashboard": "Dashboard",
+    "users": "Users"
+  },
+  "services": {
+    "title": "Services Management",
+    "description": "Manage all your boosting services",
+    "createService": "Create Service",
+    "editService": "Edit Service",
+    "serviceName": "Service Name",
+    "price": "Price",
+    "game": "Game",
+    "category": "Category",
+    "categories": {
+      "ranked": "Ranked Boost",
+      "placement": "Placement",
+      "coaching": "Coaching",
+      "wins": "Win Boost",
+      "arena": "Arena",
+      "duo": "Duo Queue"
+    },
+    "features": {
+      "professional": "Professional Booster",
+      "support": "24/7 Support",
+      "payment": "Secure Payment",
+      "tracking": "Live Tracking",
+      "confidential": "Confidential Service"
+    },
+    "otherGame": "Other Game"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome back, {{name}}!",
+    "stats": "Statistics",
+    "recentOrders": "Recent Orders"
+  },
+  "navigation": {
+    "home": "Home",
+    "services": "Services",
+    "myOrders": "My Orders",
+    "support": "Support",
+    "account": "Account",
+    "dashboard": "Dashboard",
+    "myProfile": "My Profile",
+    "boosterPanel": "Booster Panel",
+    "adminPanel": "Admin Panel",
+    "logout": "Logout",
+    "login": "Login",
+    "register": "Register"
+  },
+  "languages": {
+    "english": "English",
+    "spanish": "Spanish",
+    "portuguese": "Portuguese",
+    "russian": "Russian"
+  },
+  "admin": {
+    "errors": {
+      "loadServices": "Error loading services: ",
+      "missingFields": "Required fields missing: "
+    }
+  }
+}

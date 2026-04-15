@@ -1,0 +1,78 @@
+{
+  "seo": {
+    "defaultTitle": "BoostPro - Профессиональные услуги бустинга",
+    "defaultDescription": "Повысьте свой ранг в League of Legends, Valorant и других играх. Безопасные и профессиональные услуги."
+  },
+  "common": {
+    "welcome": "Добро пожаловать",
+    "login": "Войти",
+    "logout": "Выйти",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "delete": "Удалить",
+    "edit": "Редактировать",
+    "create": "Создать",
+    "services": "Услуги",
+    "orders": "Заказы",
+    "dashboard": "Панель",
+    "users": "Пользователи"
+  },
+  "services": {
+    "title": "Управление услугами",
+    "description": "Управляйте всеми услугами бустинга",
+    "createService": "Создать услугу",
+    "editService": "Редактировать услугу",
+    "serviceName": "Название услуги",
+    "price": "Цена",
+    "game": "Игра",
+    "category": "Категория",
+    "categories": {
+      "ranked": "Буст ранга",
+      "placement": "Плейсменты",
+      "coaching": "Обучение",
+      "wins": "Буст побед",
+      "arena": "Арена",
+      "duo": "Дуо очередь"
+    },
+    "features": {
+      "professional": "Профессиональный бустер",
+      "support": "Поддержка 24/7",
+      "payment": "Безопасная оплата",
+      "tracking": "Отслеживание в реальном времени",
+      "confidential": "Конфиденциальный сервис"
+    },
+    "otherGame": "Другая игра"
+  },
+  "dashboard": {
+    "title": "Панель управления",
+    "welcome": "С возвращением, {{name}}!",
+    "stats": "Статистика",
+    "recentOrders": "Последние заказы"
+  },
+  "navigation": {
+    "home": "Главная",
+    "services": "Услуги",
+    "myOrders": "Мои заказы",
+    "support": "Поддержка",
+    "account": "Аккаунт",
+    "dashboard": "Панель",
+    "myProfile": "Мой профиль",
+    "boosterPanel": "Панель бустера",
+    "adminPanel": "Панель администратора",
+    "logout": "Выйти",
+    "login": "Войти",
+    "register": "Регистрация"
+  },
+  "languages": {
+    "english": "Английский",
+    "spanish": "Испанский",
+    "portuguese": "Португальский",
+    "russian": "Русский"
+  },
+  "admin": {
+    "errors": {
+      "loadServices": "Ошибка загрузки услуг: ",
+      "missingFields": "Отсутствуют обязательные поля: "
+    }
+  }
+}

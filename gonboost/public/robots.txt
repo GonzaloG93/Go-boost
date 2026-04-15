@@ -1,0 +1,31 @@
+# file name: public/robots.txt
+[file content begin]
+User-agent: *
+Allow: /
+
+# Sitemaps
+Sitemap: https://gonboost.com/sitemap.xml
+Sitemap: https://gonboost.com/sitemap-pages.xml
+Sitemap: https://gonboost.com/sitemap-services.xml
+
+# Directories to avoid
+Disallow: /admin/
+Disallow: /api/
+Disallow: /private/
+Disallow: /checkout/
+Disallow: /payment/
+
+# Files to avoid
+Disallow: /*.json$
+Disallow: /*.env$
+Disallow: /*.config$
+
+# Allow important pages
+Allow: /services
+Allow: /support
+Allow: /about
+Allow: /contact
+
+# Crawl delay (be nice to the server)
+Crawl-delay: 1
+[file content end]

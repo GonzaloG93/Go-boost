@@ -1,0 +1,45 @@
+option_settings:
+  aws:elasticbeanstalk:container:nodejs:
+    NodeVersion: 18.x
+  aws:elasticbeanstalk:environment:proxy:
+    ProxyServer: nginx
+
+packages:
+  yum:
+    git: []
+
+container_commands:
+  01_install_backend:
+    command: |
+      if [ -d "backend" ]; then
+        cd backend && npm install --production
+      else
+        npm install --production
+      fi
+    ignoreErrors: false
+  
+  02_install_frontend:
+    command: |
+      if [ -d "frontend" ]; then
+        cd frontend && npm install
+      fi
+    ignoreErrors: true
+  
+  03_build_frontend:
+    command: |
+      if [ -d "frontend" ]; then
+        cd frontend && npm run build
+      fi
+    ignoreErrors: true
+  
+  04_move_build:
+    command: |
+      mkdir -p backend/public
+      if [ -d "frontend/dist" ]; then
+        cp -r frontend/dist/* backend/public/
+        echo "✅ Frontend build copiado a backend/public/"
+      elif [ -d "frontend/build" ]; then
+        cp -r frontend/build/* backend/public/
+        echo "✅ Frontend build copiado a backend/public/"
+      fi
+    ignoreErrors: true
