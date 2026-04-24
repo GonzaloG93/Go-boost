@@ -1,4 +1,4 @@
-// frontend/src/config/gamesConfig.js - VERSIÓN COMPLETA CON MOP RAID BOOSTING
+// frontend/src/config/gamesConfig.js - VERSIÓN SIN CALL OF DUTY
 
 // ============================================
 // JUEGOS DISPONIBLES
@@ -10,9 +10,6 @@ export const GAMES = [
   'Diablo Immortal',
   'World of Warcraft Retail',
   'World of Warcraft Classic',
-  'Call of Duty: Modern Warfare III',
-  'Call of Duty: Warzone',
-  'Call of Duty: Black Ops 7',
   'Dune Awakening'
 ];
 
@@ -56,24 +53,6 @@ export const GAME_SPECIFIC_SERVICES = {
     'mop_terrace_endless_spring',
     'mop_throne_of_thunder'
   ],
-  'Call of Duty: Modern Warfare III': [
-    'rank_boost', 'camo_unlock', 'battle_pass', 'weapon_leveling',
-    'operator_unlock', 'calling_card', 'prestige', 'resurgence_wins',
-    'duo_wins', 'squad_wins', 'nuke_contract', 'interrogation',
-    'coaching', 'custom_service'
-  ],
-  'Call of Duty: Warzone': [
-    'rank_boost', 'camo_unlock', 'battle_pass', 'weapon_leveling',
-    'operator_unlock', 'calling_card', 'prestige', 'resurgence_wins',
-    'duo_wins', 'squad_wins', 'nuke_contract', 'interrogation',
-    'coaching', 'custom_service'
-  ],
-  'Call of Duty: Black Ops 7': [
-    'rank_boost', 'camo_unlock', 'battle_pass', 'weapon_leveling',
-    'operator_unlock', 'calling_card', 'prestige', 'resurgence_wins',
-    'duo_wins', 'squad_wins', 'nuke_contract', 'interrogation',
-    'zombies_rounds', 'easter_egg', 'dark_ops', 'coaching', 'custom_service'
-  ],
   'Dune Awakening': [
     'powerleveling', 'leveling', 'dune_base_construction', 'dune_craft_vehicle',
     'builds', 'build_services', 'dune_starter_pack', 'dune_advanced_pack',
@@ -97,9 +76,6 @@ export const ALL_SERVICE_TYPES = [
   'tbc_starter_pack', 'tbc_endgame_pack',
   // ========== NUEVOS MOP RAIDS ==========
   'mop_mogushan_vaults', 'mop_heart_of_fear', 'mop_terrace_endless_spring', 'mop_throne_of_thunder',
-  'rank_boost', 'camo_unlock', 'battle_pass', 'weapon_leveling', 'operator_unlock',
-  'calling_card', 'prestige', 'resurgence_wins', 'duo_wins', 'squad_wins',
-  'nuke_contract', 'interrogation', 'zombies_rounds', 'easter_egg', 'dark_ops',
   'boss_killing', 'dungeon_clearing', 'dungeon_runs', 'nightmare_dungeons',
   'uber_services', 'the_pit_artificer', 'mythic_plus', 'raiding', 'greater_rift',
   'monolith_farming', 'legendary_crafting', 'bounty_services',
@@ -148,21 +124,6 @@ export const SERVICE_TYPE_FORMAT = {
   'mop_heart_of_fear': 'Heart of Fear Boost',
   'mop_terrace_endless_spring': 'Terrace of Endless Spring Boost',
   'mop_throne_of_thunder': 'Throne of Thunder Boost',
-  'rank_boost': 'Rank Boost',
-  'camo_unlock': 'Camo Unlock',
-  'battle_pass': 'Battle Pass',
-  'weapon_leveling': 'Weapon Leveling',
-  'operator_unlock': 'Operator Unlock',
-  'calling_card': 'Calling Card',
-  'prestige': 'Prestige',
-  'resurgence_wins': 'Resurgence Wins',
-  'duo_wins': 'Duo Wins',
-  'squad_wins': 'Squad Wins',
-  'nuke_contract': 'Nuke Contract',
-  'interrogation': 'Interrogation',
-  'zombies_rounds': 'Zombies Rounds',
-  'easter_egg': 'Easter Egg',
-  'dark_ops': 'Dark Ops',
   'boss_killing': 'Boss Killing',
   'dungeon_clearing': 'Dungeon Clearing',
   'dungeon_runs': 'Dungeon Runs',
@@ -384,10 +345,10 @@ export const categorizeService = (serviceType) => {
   if (['powerleveling', 'paragon_leveling', 'leveling', 'variable_leveling'].includes(serviceType)) return 'leveling';
   if (serviceType.includes('build') || serviceType === 'runewords' || serviceType === 'build_services' || serviceType === 'custom_build' || serviceType === 'dune_base_construction' || serviceType === 'dune_craft_vehicle') return 'builds';
   if (serviceType.includes('_pack') || serviceType.startsWith('bundle_')) return 'bundles';
-  if (['boss_killing', 'dungeon_clearing', 'dungeon_runs', 'nightmare_dungeons', 'uber_services', 'the_pit_artificer', 'mythic_plus', 'raiding', 'monolith_farming', 'legendary_crafting', 'greater_rift', 'bounty_services', 'zombies_rounds', 'easter_egg', 'dark_ops', 'mop_mogushan_vaults', 'mop_heart_of_fear', 'mop_terrace_endless_spring', 'mop_throne_of_thunder'].includes(serviceType)) return 'content';
+  if (['boss_killing', 'dungeon_clearing', 'dungeon_runs', 'nightmare_dungeons', 'uber_services', 'the_pit_artificer', 'mythic_plus', 'raiding', 'monolith_farming', 'legendary_crafting', 'greater_rift', 'bounty_services', 'mop_mogushan_vaults', 'mop_heart_of_fear', 'mop_terrace_endless_spring', 'mop_throne_of_thunder'].includes(serviceType)) return 'content';
   if (['currency_farming', 'gold_farming', 'resource_farming', 'item_farming'].includes(serviceType)) return 'farming';
   if (serviceType === 'pvp_boost') return 'pvp';
-  if (['placement', 'wins', 'arena', 'duo', 'battle_cup', 'rank_boost', 'resurgence_wins', 'duo_wins', 'squad_wins', 'nuke_contract', 'interrogation'].includes(serviceType)) return 'competitive';
+  if (['placement', 'wins', 'arena', 'duo', 'battle_cup'].includes(serviceType)) return 'competitive';
   if (serviceType === 'coaching') return 'coaching';
   return 'other';
 };
@@ -399,9 +360,6 @@ export const normalizeGameName = (game) => {
     'WoW': 'World of Warcraft Retail', 'World of Warcraft': 'World of Warcraft Retail',
     'Retail': 'World of Warcraft Retail', 'WoW Classic': 'World of Warcraft Classic',
     'Classic': 'World of Warcraft Classic',
-    'MW3': 'Call of Duty: Modern Warfare III', 'MWIII': 'Call of Duty: Modern Warfare III',
-    'Warzone': 'Call of Duty: Warzone', 'WZ': 'Call of Duty: Warzone',
-    'BO7': 'Call of Duty: Black Ops 7', 'Black Ops 7': 'Call of Duty: Black Ops 7',
     'Dune': 'Dune Awakening'
   };
   return map[game] || game;
