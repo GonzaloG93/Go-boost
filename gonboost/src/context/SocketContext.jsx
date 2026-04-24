@@ -58,18 +58,15 @@ export const SocketProvider = ({ children }) => {
       const socketUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
       
       const socket = io(socketUrl, {
-        // IMPORTANTE: Solo enviar el token string, no objetos complejos
-        auth: { 
-          token: token // El token debe ser un string simple
-        },
+        auth: { token: token },
         transports: ['polling', 'websocket'],
         autoConnect: true,
+        forceNew: true, // 👈 Siempre fuerza una nueva conexión para evitar el error 400
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
-        timeout: 20000,
-        forceNew: connectionAttemptsRef.current >= maxRetries
+        timeout: 20000
       });
 
       socketRef.current = socket;
@@ -82,7 +79,6 @@ export const SocketProvider = ({ children }) => {
         setIsInitialized(true);
         connectionAttemptsRef.current = 0;
 
-        // Autenticar con datos del usuario (evento separado)
         socket.emit('authenticate', {
           userId: user._id,
           username: user.username,

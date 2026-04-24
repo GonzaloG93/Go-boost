@@ -152,7 +152,6 @@ const Order = () => {
     const normalized = normalizeServiceType(service.serviceType);
     return normalized === 'paragon_leveling' || 
            normalized === 'paragonleveling' ||
-           normalized === 'paragon_leveling' ||
            normalized.includes('paragon');
   }, [service]);
 

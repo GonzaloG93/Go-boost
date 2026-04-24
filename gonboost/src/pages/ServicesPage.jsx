@@ -67,8 +67,20 @@ const ServicesPage = () => {
         setError(null);
         
         const response = await axios.get('/boosts');
-        
-        const availableServices = response.data.filter(service => 
+
+        // ✅ Extracción robusta: soporta array directo o cualquier envoltura de la API
+        let servicesData;
+        if (Array.isArray(response.data)) {
+          servicesData = response.data;
+        } else if (Array.isArray(response.data?.data)) {
+          servicesData = response.data.data;
+        } else if (Array.isArray(response.data?.services)) {
+          servicesData = response.data.services;
+        } else {
+          servicesData = [];
+        }
+
+        const availableServices = servicesData.filter(service =>
           service.available !== false && service.isActive !== false
         );
         
@@ -410,8 +422,8 @@ const ServicesPage = () => {
                 {visibleServices.length > 0 ? (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                      {visibleServices.map(service => (
-                        <ServiceCard key={service._id} service={service} />
+                      {visibleServices.map((service, index) => (
+                        <ServiceCard key={service._id || service.id || index} service={service} />
                       ))}
                     </div>
 

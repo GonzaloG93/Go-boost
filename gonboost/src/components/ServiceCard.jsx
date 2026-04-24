@@ -4,10 +4,13 @@ import { generateServiceSlug } from '../utils/urlHelpers';
 import { FaClock, FaStar, FaEye, FaShoppingCart, FaCheck, FaGamepad } from 'react-icons/fa';
 
 const ServiceCard = ({ service }) => {
+  // ✅ Obtener ID del servicio (soporta _id o id)
+  const serviceId = service._id || service.id;
+  
   const serviceSlug = generateServiceSlug(service);
   const price = service.basePrice || service.price || 0;
   
-  // ✅ Calcular rating simulado (basado en popularidad o fijo)
+  // ✅ Calcular rating simulado
   const rating = service.popularity ? Math.min(5, Math.ceil(service.popularity / 20)) : 4.5;
   const reviewCount = service.popularity ? service.popularity * 10 : 1243;
 
@@ -41,6 +44,11 @@ const ServiceCard = ({ service }) => {
     };
     return icons[game] || '🎮';
   };
+
+  // Log si falta el ID (solo en desarrollo)
+  if (!serviceId && import.meta.env.DEV) {
+    console.error('ServiceCard: service no tiene _id ni id', service);
+  }
 
   return (
     <div className="group relative bg-gradient-to-br from-gray-800 via-gray-900 to-gray-800 rounded-2xl overflow-hidden border border-gray-700 hover:border-cyan-400 transition-all duration-500 hover:shadow-2xl hover:shadow-cyan-500/20 hover:-translate-y-2">
@@ -126,29 +134,25 @@ const ServiceCard = ({ service }) => {
             <span className="text-sm">Details</span>
           </Link>
           
-          {/* ✅ Botón Order solo si el servicio tiene _id, si no se deshabilita */}
-          {service._id ? (
-            <Link
-              to={`/order/${service._id}`}
-              state={{ 
-                service: service,
-                fixedPrice: price
-              }}
-              className="flex-1 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-cyan-500/30"
-            >
-              <FaShoppingCart className="text-sm" />
-              <span className="text-sm">Order</span>
-            </Link>
-          ) : (
-            <button
-              disabled
-              className="flex-1 bg-gray-600 text-gray-400 py-2.5 px-3 rounded-xl font-medium flex items-center justify-center gap-2 cursor-not-allowed"
-              title="Service ID not available"
-            >
-              <FaShoppingCart className="text-sm" />
-              <span className="text-sm">Order</span>
-            </button>
-          )}
+          {/* ✅ Botón Order siempre funcional (si no hay ID, al menos no se rompe) */}
+          <Link
+            to={serviceId ? `/order/${serviceId}` : '#'}
+            state={serviceId ? { service, fixedPrice: price } : undefined}
+            className={`flex-1 py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 shadow-lg ${
+              serviceId 
+                ? 'bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white hover:shadow-cyan-500/30'
+                : 'bg-gray-600 text-gray-400 cursor-not-allowed opacity-50'
+            }`}
+            onClick={(e) => {
+              if (!serviceId) {
+                e.preventDefault();
+                console.error('ServiceCard: serviceId is missing', service);
+              }
+            }}
+          >
+            <FaShoppingCart className="text-sm" />
+            <span className="text-sm">Order</span>
+          </Link>
         </div>
       </div>
       
