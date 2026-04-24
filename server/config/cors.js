@@ -1,4 +1,4 @@
-// backend/middleware/cors.js - VERSIÓN FINAL
+// backend/middleware/cors.js - VERSIÓN FINAL CORREGIDA
 const allowedOrigins = [
   // Desarrollo
   'http://localhost:3000',
@@ -6,9 +6,9 @@ const allowedOrigins = [
   'http://localhost:5173',  // Vite
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001',
-   // ✅ AGREGAR TU IP LOCAL
+  // ✅ IP local (ejemplo)
   'http://192.168.0.6:3000',
-  'http://192.168.0.6:5173',, // IP local (ejemplo)
+  'http://192.168.0.6:5173',
   
   // Producción
   'https://gonboost.com',
