@@ -79,13 +79,15 @@ const allowedOrigins = isProduction
       /^http:\/\/192\.168\.\d+\.\d+:\d+$/  // ✅ IPs locales para testing móvil
     ];
 
-// ================= CONFIGURACIÓN CORS =================
+// ================= CONFIGURACIÓN CORS (CORREGIDA) =================
 const corsOptions = {
   origin: function (origin, callback) {
-    if (!origin && !isProduction) {
+    // ✅ Permitir SIEMPRE peticiones sin origin (Postman, health checks, etc.)
+    if (!origin) {
       return callback(null, true);
     }
-    
+
+    // En producción: solo aceptar los orígenes listados
     if (isProduction) {
       if (allowedOrigins.includes(origin)) {
         callback(null, true);
@@ -93,14 +95,14 @@ const corsOptions = {
         callback(new Error('Not allowed by CORS'));
       }
     } else {
-      // En desarrollo, permitir IPs locales
+      // En desarrollo: permitir IPs locales y cualquier origen si es desarrollo
       const isAllowed = allowedOrigins.some(allowed => {
         if (allowed instanceof RegExp) {
           return allowed.test(origin);
         }
         return allowed === origin;
       });
-      
+
       if (isAllowed || !origin) {
         callback(null, true);
       } else {
@@ -458,7 +460,6 @@ Sitemap: ${baseUrl}/sitemap.xml
   res.header('Content-Type', 'text/plain');
   res.send(robotsTxt);
 });
-
 
 // ================= MANEJO DE ERRORES =================
 app.use((req, res) => {
