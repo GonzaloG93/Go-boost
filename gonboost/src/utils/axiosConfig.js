@@ -35,7 +35,7 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Interceptor de respuesta
+// Interceptor de respuesta (excepción de salud)
 axiosInstance.interceptors.response.use(
   (response) => {
     if (isDev) console.log(`✅ [${response.status}] ${response.config.url}`);
@@ -51,6 +51,35 @@ axiosInstance.interceptors.response.use(
       else if (response?.status === 500) console.error('💥 500 - Error interno');
       else if (!response) console.error('🌐 Error de red:', error.message);
       console.groupEnd();
+    }
+    return Promise.reject(error);
+  }
+);
+
+// 🔍 Interceptor TEMPORAL para depurar la respuesta de /boosts
+axiosInstance.interceptors.response.use(
+  (response) => {
+    if (response.config.url && response.config.url.includes('/boosts')) {
+      console.log('🔎 Respuesta de /boosts interceptada:');
+      console.log('  Tipo:', typeof response.data, '| Es array:', Array.isArray(response.data));
+      if (!Array.isArray(response.data)) {
+        const keys = Object.keys(response.data);
+        console.log('  Claves del objeto:', keys);
+        keys.forEach(k => {
+          if (Array.isArray(response.data[k])) {
+            console.log(`    ${k}: array de ${response.data[k].length} elementos`);
+            console.log(`    Primer elemento tiene _id?:`, response.data[k][0]?._id);
+          }
+        });
+      } else {
+        console.log('  Primer servicio tiene _id?:', response.data[0]?._id);
+      }
+    }
+    return response;
+  },
+  (error) => {
+    if (error.config && error.config.url && error.config.url.includes('/boosts')) {
+      console.error('❌ Error en /boosts:', error.response?.status, error.message);
     }
     return Promise.reject(error);
   }
