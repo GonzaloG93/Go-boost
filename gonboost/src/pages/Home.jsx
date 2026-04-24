@@ -158,8 +158,9 @@ const Home = () => {
       setLoading(true);
 
       const response = await axios.get('/boosts');
-      
-      // ✅ Extracción robusta (soporta array directo o envoltura)
+      console.log('Response data:', response.data); // 👈 Para depurar
+
+      // ✅ Extracción robusta (soporta cualquier estructura)
       let servicesData;
       if (Array.isArray(response.data)) {
         servicesData = response.data;
@@ -171,9 +172,15 @@ const Home = () => {
         servicesData = [];
       }
 
-      const availableServices = servicesData.filter(service => service.available !== false);
-      
-      console.log('Home services:', availableServices); // Verifica que tengan _id
+      // Filtramos y aseguramos que todos tengan _id
+      const availableServices = servicesData
+        .filter(service => service.available !== false && service.isActive !== false)
+        .map(service => ({
+          ...service,
+          _id: service._id || service.id || btoa(service.name + service.serviceType).substring(0, 24)
+        }));
+
+      console.log('Home services with _id:', availableServices); // 👈 Verificar en consola
 
       setServices(availableServices);
       setFilteredServices(availableServices);

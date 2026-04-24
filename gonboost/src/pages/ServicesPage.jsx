@@ -1,4 +1,4 @@
-// src/pages/ServicesPage.jsx - VERSIÓN CON NAVEGACIÓN LOCALIZADA
+// src/pages/ServicesPage.jsx - VERSIÓN CON NAVEGACIÓN LOCALIZADA Y EXTRACCIÓN ROBUSTA
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -23,7 +23,7 @@ import {
 
 const ServicesPage = () => {
   const { t } = useTranslation();
-  const navigate = useLocalizedNavigate(); // ✅ Navegación con prefijo automático
+  const navigate = useLocalizedNavigate();
   const [searchParams] = useSearchParams();
 
   const [services, setServices] = useState([]);
@@ -67,8 +67,9 @@ const ServicesPage = () => {
         setError(null);
         
         const response = await axios.get('/boosts');
+        console.log('Response data:', response.data); // 👈 Para depurar
 
-        // ✅ Extracción robusta: soporta array directo o cualquier envoltura de la API
+        // ✅ Extracción robusta (soporta cualquier estructura)
         let servicesData;
         if (Array.isArray(response.data)) {
           servicesData = response.data;
@@ -80,10 +81,16 @@ const ServicesPage = () => {
           servicesData = [];
         }
 
-        const availableServices = servicesData.filter(service =>
-          service.available !== false && service.isActive !== false
-        );
-        
+        // Filtramos y aseguramos que todos tengan _id
+        const availableServices = servicesData
+          .filter(service => service.available !== false && service.isActive !== false)
+          .map(service => ({
+            ...service,
+            _id: service._id || service.id || btoa(service.name + service.serviceType).substring(0, 24)
+          }));
+
+        console.log('Services with _id:', availableServices); // 👈 Verificar en consola
+
         setServices(availableServices);
         setFilteredServices(availableServices);
       } catch (error) {
