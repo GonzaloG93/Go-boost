@@ -4,10 +4,10 @@ import { generateServiceSlug } from '../utils/urlHelpers';
 import { FaClock, FaStar, FaEye, FaShoppingCart, FaCheck, FaGamepad } from 'react-icons/fa';
 
 const ServiceCard = ({ service }) => {
-  // ✅ Obtener ID del servicio (soporta _id o id)
+  // ✅ Obtener el ID del servicio de forma segura
   const serviceId = service._id || service.id;
   
-  const serviceSlug = generateServiceSlug(service);
+  const serviceSlug = serviceId ? generateServiceSlug(service) : '#'; // Si no hay ID, no navegar
   const price = service.basePrice || service.price || 0;
   
   // ✅ Calcular rating simulado
@@ -124,17 +124,22 @@ const ServiceCard = ({ service }) => {
           )}
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Buttons - PROTEGIDOS CONTRA ID FALTANTE */}
         <div className="flex gap-2">
           <Link
-            to={`/service/${serviceSlug}`}
+            to={serviceId ? `/service/${serviceSlug}` : '#'}
             className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 group/view border border-gray-600 hover:border-cyan-400"
+            onClick={(e) => {
+              if (!serviceId) {
+                e.preventDefault();
+                console.error('ServiceCard Details - faltante _id', service);
+              }
+            }}
           >
             <FaEye className="text-gray-400 group-hover/view:text-cyan-300 transition-colors" />
             <span className="text-sm">Details</span>
           </Link>
           
-          {/* ✅ Botón Order siempre funcional (si no hay ID, al menos no se rompe) */}
           <Link
             to={serviceId ? `/order/${serviceId}` : '#'}
             state={serviceId ? { service, fixedPrice: price } : undefined}
@@ -146,7 +151,7 @@ const ServiceCard = ({ service }) => {
             onClick={(e) => {
               if (!serviceId) {
                 e.preventDefault();
-                console.error('ServiceCard: serviceId is missing', service);
+                console.error('ServiceCard Order - faltante _id', service);
               }
             }}
           >
