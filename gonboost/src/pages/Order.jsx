@@ -1,7 +1,7 @@
 // frontend/src/pages/Order.jsx
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom'; // ✅ LOS TRES
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import axios from '../utils/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import usePricing from '../hooks/usePricing';
@@ -45,11 +45,10 @@ import LevelingOptions from '../components/order/LevelingOptions';
 import ServiceSummary from '../components/order/ServiceSummary';
 
 const Order = () => {
-  // ✅ CORRECTO: Extraemos serviceId de los params
   const { serviceId } = useParams();
+  const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const navigate = useNavigate();
   const { 
     getMaxLevel, 
     isLevelingService, 
@@ -57,6 +56,14 @@ const Order = () => {
     calculatePrice: calculatePriceFromPricing,
     getPriceBreakdown
   } = usePricing();
+
+  // ✅ VALIDACIÓN DE ID DE SERVICIO – Redirige si no es un ObjectId válido
+  useEffect(() => {
+    if (!serviceId || serviceId === 'undefined' || !/^[a-f\d]{24}$/i.test(serviceId)) {
+      console.warn('❌ ID de servicio inválido:', serviceId);
+      navigate('/services', { replace: true });
+    }
+  }, [serviceId, navigate]);
 
   const hasFetchedRef = useRef(false);
   const initialPrice = location.state?.fixedPrice || 0;

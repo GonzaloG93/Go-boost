@@ -126,17 +126,29 @@ const ServiceCard = ({ service }) => {
             <span className="text-sm">Details</span>
           </Link>
           
-          <Link
-            to={`/order/${service._id}`}
-            state={{ 
-              service: service,
-              fixedPrice: price
-            }}
-            className="flex-1 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-cyan-500/30"
-          >
-            <FaShoppingCart className="text-sm" />
-            <span className="text-sm">Order</span>
-          </Link>
+          {/* ✅ Botón Order solo si el servicio tiene _id, si no se deshabilita */}
+          {service._id ? (
+            <Link
+              to={`/order/${service._id}`}
+              state={{ 
+                service: service,
+                fixedPrice: price
+              }}
+              className="flex-1 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-cyan-500/30"
+            >
+              <FaShoppingCart className="text-sm" />
+              <span className="text-sm">Order</span>
+            </Link>
+          ) : (
+            <button
+              disabled
+              className="flex-1 bg-gray-600 text-gray-400 py-2.5 px-3 rounded-xl font-medium flex items-center justify-center gap-2 cursor-not-allowed"
+              title="Service ID not available"
+            >
+              <FaShoppingCart className="text-sm" />
+              <span className="text-sm">Order</span>
+            </button>
+          )}
         </div>
       </div>
       

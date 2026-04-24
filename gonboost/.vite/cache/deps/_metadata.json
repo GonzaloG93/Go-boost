@@ -1,95 +1,116 @@
 {
-  "hash": "78009c69",
-  "browserHash": "63477479",
+  "hash": "6c027f48",
+  "browserHash": "a2bbccef",
   "optimized": {
     "react": {
       "src": "../../../node_modules/react/index.js",
       "file": "react.js",
-      "fileHash": "6843b1b2",
+      "fileHash": "c7d398ed",
       "needsInterop": true
     },
     "react-dom": {
       "src": "../../../node_modules/react-dom/index.js",
       "file": "react-dom.js",
-      "fileHash": "7a930bb6",
+      "fileHash": "a9244ddf",
       "needsInterop": true
     },
     "react/jsx-dev-runtime": {
       "src": "../../../node_modules/react/jsx-dev-runtime.js",
       "file": "react_jsx-dev-runtime.js",
-      "fileHash": "d132ac25",
+      "fileHash": "a9ca700e",
       "needsInterop": true
     },
     "react/jsx-runtime": {
       "src": "../../../node_modules/react/jsx-runtime.js",
       "file": "react_jsx-runtime.js",
-      "fileHash": "53e3bb0b",
+      "fileHash": "2e2d7496",
       "needsInterop": true
     },
     "axios": {
       "src": "../../../node_modules/axios/index.js",
       "file": "axios.js",
-      "fileHash": "85b163ba",
+      "fileHash": "c415add6",
       "needsInterop": false
     },
     "date-fns": {
       "src": "../../../../node_modules/date-fns/esm/index.js",
       "file": "date-fns.js",
-      "fileHash": "ea655b84",
+      "fileHash": "950d41f0",
       "needsInterop": false
     },
     "date-fns/locale": {
       "src": "../../../../node_modules/date-fns/esm/locale/index.js",
       "file": "date-fns_locale.js",
-      "fileHash": "9250b6d7",
+      "fileHash": "f7aabedf",
+      "needsInterop": false
+    },
+    "i18next": {
+      "src": "../../../node_modules/i18next/dist/esm/i18next.js",
+      "file": "i18next.js",
+      "fileHash": "0faa3ab4",
+      "needsInterop": false
+    },
+    "i18next-browser-languagedetector": {
+      "src": "../../../node_modules/i18next-browser-languagedetector/dist/esm/i18nextBrowserLanguageDetector.js",
+      "file": "i18next-browser-languagedetector.js",
+      "fileHash": "13083e6a",
       "needsInterop": false
     },
     "react-dom/client": {
       "src": "../../../node_modules/react-dom/client.js",
       "file": "react-dom_client.js",
-      "fileHash": "2e6faf12",
+      "fileHash": "7df41248",
       "needsInterop": true
     },
     "react-helmet-async": {
       "src": "../../../node_modules/react-helmet-async/lib/index.module.js",
       "file": "react-helmet-async.js",
-      "fileHash": "27446157",
+      "fileHash": "5d8225e8",
       "needsInterop": false
     },
-    "react-query": {
-      "src": "../../../node_modules/react-query/es/index.js",
-      "file": "react-query.js",
-      "fileHash": "1940433b",
-      "needsInterop": false
-    },
-    "react-router-dom": {
-      "src": "../../../node_modules/react-router-dom/dist/index.js",
-      "file": "react-router-dom.js",
-      "fileHash": "2a823579",
-      "needsInterop": false
-    },
-    "react-toastify": {
-      "src": "../../../node_modules/react-toastify/dist/index.mjs",
-      "file": "react-toastify.js",
-      "fileHash": "5af49e2a",
-      "needsInterop": false
-    },
-    "socket.io-client": {
-      "src": "../../../node_modules/socket.io-client/build/esm/index.js",
-      "file": "socket__io-client.js",
-      "fileHash": "a04629f5",
+    "react-i18next": {
+      "src": "../../../node_modules/react-i18next/dist/es/index.js",
+      "file": "react-i18next.js",
+      "fileHash": "bc0c8663",
       "needsInterop": false
     },
     "react-icons/fa": {
       "src": "../../../node_modules/react-icons/fa/index.mjs",
       "file": "react-icons_fa.js",
-      "fileHash": "1389d779",
+      "fileHash": "9510f438",
+      "needsInterop": false
+    },
+    "react-query": {
+      "src": "../../../node_modules/react-query/es/index.js",
+      "file": "react-query.js",
+      "fileHash": "a476ab43",
+      "needsInterop": false
+    },
+    "react-router-dom": {
+      "src": "../../../node_modules/react-router-dom/dist/index.js",
+      "file": "react-router-dom.js",
+      "fileHash": "06e1066b",
+      "needsInterop": false
+    },
+    "react-toastify": {
+      "src": "../../../node_modules/react-toastify/dist/index.mjs",
+      "file": "react-toastify.js",
+      "fileHash": "97208857",
+      "needsInterop": false
+    },
+    "socket.io-client": {
+      "src": "../../../node_modules/socket.io-client/build/esm/index.js",
+      "file": "socket__io-client.js",
+      "fileHash": "1f4c70dc",
       "needsInterop": false
     }
   },
   "chunks": {
-    "chunk-ZIX2RU75": {
-      "file": "chunk-ZIX2RU75.js"
+    "chunk-TCD6FTR2": {
+      "file": "chunk-TCD6FTR2.js"
+    },
+    "chunk-YFDFX3F7": {
+      "file": "chunk-YFDFX3F7.js"
     },
     "chunk-LFMEU6R3": {
       "file": "chunk-LFMEU6R3.js"
