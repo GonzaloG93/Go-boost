@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 // src/pages/ServicesPage.jsx - VERSIÓN CON NAVEGACIÓN LOCALIZADA Y EXTRACCIÓN ROBUSTA
+=======
+// src/pages/ServicesPage.jsx - VERSIÓN CON EXTRACCIÓN ROBUSTA Y VALIDACIÓN ESTRICTA DE IDs
+>>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -67,6 +71,7 @@ const ServicesPage = () => {
         setError(null);
         
         const response = await axios.get('/boosts');
+<<<<<<< HEAD
         console.log('Response data:', response.data); // 👈 Para depurar
 
         // ✅ Extracción robusta (soporta cualquier estructura)
@@ -90,6 +95,53 @@ const ServicesPage = () => {
           }));
 
         console.log('Services with _id:', availableServices); // 👈 Verificar en consola
+=======
+        console.log('📦 DATOS CRUDOS DEL BACKEND:', response.data); // 👈 Revisa esto en la consola F12
+
+        // ✅ Extracción robusta mejorada (Acepta más estructuras de backend)
+        let rawData = response.data;
+        let servicesData = [];
+
+        // Identificar dónde está el array principal
+        if (Array.isArray(rawData)) {
+          servicesData = rawData;
+        } else if (rawData?.data && Array.isArray(rawData.data)) {
+          servicesData = rawData.data;
+        } else if (rawData?.services && Array.isArray(rawData.services)) {
+          servicesData = rawData.services;
+        } else if (rawData?.boosts && Array.isArray(rawData.boosts)) {
+          servicesData = rawData.boosts;
+        }
+
+        // Si los datos vienen agrupados por juego (ej. [{game: "WoW", boosts: [...]}]), aplanarlos
+        if (servicesData.length > 0 && servicesData[0].boosts && Array.isArray(servicesData[0].boosts)) {
+           servicesData = servicesData.flatMap(group => group.boosts);
+        }
+
+        // ✅ Validación estricta: Filtramos inactivos y EXIGIMOS un _id real
+        const availableServices = servicesData
+          .filter(service => service.available !== false && service.isActive !== false)
+          .map(service => {
+            const realId = service._id || service.id;
+            
+            if (!realId) {
+               console.error('🚨 SERVICIO IGNORADO (No tiene _id válido):', service);
+               return null; // Lo marcamos como nulo para eliminarlo en el siguiente paso
+            }
+            
+            return {
+              ...service,
+              _id: realId // Forzamos que se llame _id para el resto de la app
+            };
+          })
+          .filter(service => service !== null); // 👈 Descartamos los nulos
+
+        console.log('✅ Servicios validados y listos para la UI:', availableServices);
+
+        if (availableServices.length === 0 && servicesData.length > 0) {
+            toast.warn('Se recibieron datos del servidor, pero ninguno tenía un ID válido.');
+        }
+>>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
 
         setServices(availableServices);
         setFilteredServices(availableServices);
@@ -430,7 +482,11 @@ const ServicesPage = () => {
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                       {visibleServices.map((service, index) => (
+<<<<<<< HEAD
                         <ServiceCard key={service._id || service.id || index} service={service} />
+=======
+                        <ServiceCard key={service._id} service={service} />
+>>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
                       ))}
                     </div>
 
