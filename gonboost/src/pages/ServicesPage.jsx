@@ -1,13 +1,16 @@
-// src/pages/ServicesPage.jsx - VERSIÓN CON SLUGS SEO
+// src/pages/ServicesPage.jsx - VERSIÓN CON NAVEGACIÓN LOCALIZADA
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import axios from '../utils/axiosConfig';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ServiceCard from '../components/ServiceCard';
 import SEO from '../components/SEO/SEO';
 import { BreadcrumbSchema } from '../components/SEO/StructuredData';
 import { toast } from 'react-toastify';
-import { generateServiceSlug } from '../utils/urlHelpers'; // ✅ IMPORTAR
+import { generateServiceSlug } from '../utils/urlHelpers';
+import { useLocalizedNavigate } from '../hooks/useLocalizedNavigate';
+import LocalizedLink from '../components/LocalizedLink';
 import { 
   GAMES, 
   GAME_SPECIFIC_SERVICES, 
@@ -19,6 +22,10 @@ import {
 } from '../config/gamesConfig';
 
 const ServicesPage = () => {
+  const { t } = useTranslation();
+  const navigate = useLocalizedNavigate(); // ✅ Navegación con prefijo automático
+  const [searchParams] = useSearchParams();
+
   const [services, setServices] = useState([]);
   const [filteredServices, setFilteredServices] = useState([]);
   const [selectedGame, setSelectedGame] = useState('');
@@ -28,16 +35,14 @@ const ServicesPage = () => {
   const [error, setError] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [displayCount, setDisplayCount] = useState(9);
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   const gameFromUrl = searchParams.get('game');
   const typeFromUrl = searchParams.get('type');
 
   const breadcrumbSchema = BreadcrumbSchema({
     items: [
-      { name: 'Inicio', url: 'https://gonboost.com' },
-      { name: 'Servicios', url: 'https://gonboost.com/services' }
+      { name: t('serviceDetail.breadcrumb.home'), url: 'https://gonboost.com' },
+      { name: t('serviceDetail.breadcrumb.services'), url: 'https://gonboost.com/services' }
     ]
   });
 
@@ -61,28 +66,22 @@ const ServicesPage = () => {
         setLoading(true);
         setError(null);
         
-        console.log('🔄 Loading services from /api/boosts...');
-        
         const response = await axios.get('/boosts');
-        
-        console.log('✅ Services loaded:', response.data.length);
         
         const availableServices = response.data.filter(service => 
           service.available !== false && service.isActive !== false
         );
-        
-        console.log('✅ Available services:', availableServices.length);
         
         setServices(availableServices);
         setFilteredServices(availableServices);
       } catch (error) {
         console.error('❌ Error loading services:', error);
         
-        let errorMessage = 'Error loading services';
+        let errorMessage = t('common.error');
         if (error.code === 'ECONNREFUSED' || error.message === 'Network Error') {
-          errorMessage = 'Server is not available. Please make sure the backend is running.';
+          errorMessage = t('errors.network.message');
         } else if (error.response?.status === 404) {
-          errorMessage = 'Services endpoint not found. Please check backend routes.';
+          errorMessage = t('errors.notFound');
         } else if (error.response?.data?.message) {
           errorMessage = error.response.data.message;
         }
@@ -97,7 +96,7 @@ const ServicesPage = () => {
     };
     
     fetchServices();
-  }, []);
+  }, [t]);
 
   const displayedServices = useMemo(() => {
     let filtered = services;
@@ -140,10 +139,9 @@ const ServicesPage = () => {
     setDisplayCount(9);
   }, [selectedGame, selectedType, activeCategory, searchTerm]);
 
-  // ✅ ACTUALIZADO: Usar slug en lugar de ID
   const handleOrderNow = (service) => {
     if (!service._id) {
-      toast.error('Service not available');
+      toast.error(t('common.error'));
       return;
     }
     const serviceSlug = generateServiceSlug(service);
@@ -170,15 +168,19 @@ const ServicesPage = () => {
     };
   }, [services, displayedServices, selectedGame, selectedType, activeCategory, searchTerm]);
 
-  const getServicePrice = (service) => {
-    return service.basePrice || service.price || 0;
-  };
+  const seoTitle = selectedGame 
+    ? t('seo.services.titleWithGame', { game: selectedGame, defaultValue: `Boosting Services for ${selectedGame} - GonBoost` })
+    : t('seo.services.title', { defaultValue: 'Boosting Services for Gaming - GonBoost' });
+    
+  const seoDescription = selectedGame 
+    ? t('seo.services.descriptionWithGame', { game: selectedGame, defaultValue: `Professional boosting services for ${selectedGame}. Boost your character with verified boosters.` })
+    : t('seo.services.description', { defaultValue: 'Professional boosting services for Diablo, PoE, WoW and more. Boost your character with verified boosters.' });
 
   return (
     <>
       <SEO 
-        title={`Boosting Services ${selectedGame ? `for ${selectedGame}` : 'for Gaming'} - GonBoost`}
-        description={`Professional boosting services ${selectedGame ? `for ${selectedGame}` : 'for Diablo, PoE, WoW and more'}. Boost your character with verified boosters.`}
+        title={seoTitle}
+        description={seoDescription}
         canonical="/services"
         schema={breadcrumbSchema}
       />
@@ -190,29 +192,29 @@ const ServicesPage = () => {
           <div className="relative z-10 text-center text-white px-4 max-w-5xl">
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-black mb-4 md:mb-6">
               <span className="bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-                YOUR GAME,
+                {t('servicesPage.hero.line1')}
               </span>
               <br />
               <span className="bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent">
-                YOUR RULES
+                {t('servicesPage.hero.line2')}
               </span>
             </h1>
             <p className="text-lg md:text-xl lg:text-2xl text-gray-300 mb-6 md:mb-8 max-w-3xl mx-auto">
-              Professional boosting services tailored to your needs. Fast, secure, and always reliable.
+              {t('servicesPage.hero.subtitle')}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button 
                 onClick={() => document.getElementById('services-grid').scrollIntoView({ behavior: 'smooth' })}
                 className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-6 md:px-8 py-3 md:py-4 rounded-xl md:rounded-2xl font-bold text-base md:text-lg transition-all duration-300 transform hover:scale-105"
               >
-                Browse Services
+                {t('servicesPage.hero.browseButton')}
               </button>
-              <Link
+              <LocalizedLink
                 to="/support"
                 className="border-2 border-cyan-400 text-cyan-400 hover:bg-cyan-400 hover:text-white px-6 md:px-8 py-3 md:py-4 rounded-xl md:rounded-2xl font-bold text-base md:text-lg transition-all duration-300"
               >
-                Custom Order
-              </Link>
+                {t('servicesPage.hero.customButton')}
+              </LocalizedLink>
             </div>
             
             <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce hidden md:block">
@@ -227,13 +229,13 @@ const ServicesPage = () => {
           <section className="py-6 bg-red-900/20 border-b border-red-500/30">
             <div className="container mx-auto px-4 text-center">
               <div className="bg-red-900/30 border border-red-500/50 rounded-2xl p-6 max-w-2xl mx-auto">
-                <div className="text-red-300 text-lg mb-2">⚠️ Service Error</div>
+                <div className="text-red-300 text-lg mb-2">⚠️ {t('common.error')}</div>
                 <p className="text-red-200">{error}</p>
                 <button
                   onClick={() => window.location.reload()}
                   className="mt-4 bg-red-600 hover:bg-red-500 text-white px-6 py-2 rounded-lg font-semibold transition-all"
                 >
-                  Retry
+                  {t('common.retry')}
                 </button>
               </div>
             </div>
@@ -252,7 +254,7 @@ const ServicesPage = () => {
                 </svg>
                 <input
                   type="text"
-                  placeholder="Search by name, game, or type..."
+                  placeholder={t('servicesPage.filters.searchPlaceholder')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full p-4 pl-12 pr-12 bg-gray-800/80 backdrop-blur-sm border border-gray-700 rounded-xl text-white placeholder-gray-400 focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition-all"
@@ -278,7 +280,7 @@ const ServicesPage = () => {
                       : 'bg-gray-800 text-gray-300 hover:bg-gray-700 border border-gray-700'
                   }`}
                 >
-                  <span>🎮</span> All Games
+                  <span>🎮</span> {t('servicesPage.filters.allGames')}
                 </button>
 
                 {games.slice(0, 5).map(game => (
@@ -301,7 +303,7 @@ const ServicesPage = () => {
                     onChange={(e) => setSelectedGame(e.target.value)}
                     className="bg-gray-800 text-gray-300 text-sm rounded-full px-4 py-2 border border-gray-700 hover:border-cyan-400 focus:ring-cyan-500 focus:outline-none"
                   >
-                    <option value="">More games...</option>
+                    <option value="">{t('servicesPage.filters.moreGames')}</option>
                     {games.slice(5).map(game => (
                       <option key={game} value={game}>{game}</option>
                     ))}
@@ -321,7 +323,7 @@ const ServicesPage = () => {
                       : 'bg-gray-800 text-gray-300 hover:bg-gray-700 border border-gray-700'
                   }`}
                 >
-                  <span>📋</span> All Types
+                  <span>📋</span> {t('servicesPage.categories.all')}
                 </button>
 
                 {serviceCategories.map(category => (
@@ -338,7 +340,7 @@ const ServicesPage = () => {
                     }`}
                   >
                     <span>{category.icon}</span>
-                    <span>{category.name}</span>
+                    <span>{t(`servicesPage.categories.${category.id}`, { defaultValue: category.name })}</span>
                   </button>
                 ))}
 
@@ -350,7 +352,9 @@ const ServicesPage = () => {
                       className="appearance-none bg-gray-800 text-gray-300 text-sm rounded-full pl-4 pr-10 py-2 border border-gray-700 hover:border-cyan-400 focus:ring-cyan-500 focus:outline-none cursor-pointer"
                     >
                       <option value="">
-                        {selectedGame ? `All ${selectedGame} types` : 'All service types'}
+                        {selectedGame 
+                          ? t('servicesPage.filters.allFor', { game: selectedGame }) + ' ' + t('servicesPage.filters.types')
+                          : t('servicesPage.filters.allServiceTypes')}
                       </option>
                       {getFilteredServiceTypes().map(type => (
                         <option key={type} value={type}>
@@ -367,14 +371,14 @@ const ServicesPage = () => {
 
               <div className="mt-4 flex justify-between items-center text-sm border-t border-gray-700/50 pt-3">
                 <span className="text-gray-400">
-                  Showing <span className="text-cyan-300 font-bold">{filterStats.filtered}</span> of {filterStats.total} services
+                  {t('servicesPage.filters.showing')} <span className="text-cyan-300 font-bold">{filterStats.filtered}</span> {t('servicesPage.filters.of')} {filterStats.total} {t('servicesPage.filters.services')}
                 </span>
                 {filterStats.hasActiveFilters && (
                   <button
                     onClick={clearAllFilters}
                     className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors flex items-center gap-1"
                   >
-                    <span>Clear all filters</span>
+                    <span>{t('servicesPage.filters.clearFilters')}</span>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -389,15 +393,17 @@ const ServicesPage = () => {
                   {visibleServices.length}
                 </span>
                 <span className="text-white text-sm">
-                  {visibleServices.length === 1 ? 'SERVICE' : 'SERVICES'} AVAILABLE
-                  {selectedGame && ` FOR ${selectedGame}`}
+                  {visibleServices.length === 1 
+                    ? t('servicesPage.filters.serviceAvailable') 
+                    : t('servicesPage.filters.servicesAvailable')}
+                  {selectedGame && ` ${t('servicesPage.filters.for')} ${selectedGame}`}
                 </span>
               </div>
             </div>
 
             {loading ? (
               <div className="flex justify-center py-16">
-                <LoadingSpinner size="large" text="Loading premium services..." />
+                <LoadingSpinner size="large" text={t('common.loading')} />
               </div>
             ) : (
               <>
@@ -415,7 +421,7 @@ const ServicesPage = () => {
                           onClick={() => setDisplayCount(prev => prev + 9)}
                           className="bg-gray-800 hover:bg-gray-700 text-white px-8 py-3 rounded-xl font-medium transition-all duration-300 border border-gray-700 hover:border-cyan-400"
                         >
-                          Load More Services ({displayedServices.length - visibleServices.length} remaining)
+                          {t('servicesPage.filters.loadMore')} ({displayedServices.length - visibleServices.length} {t('servicesPage.filters.remaining')})
                         </button>
                       </div>
                     )}
@@ -424,19 +430,18 @@ const ServicesPage = () => {
                   <div className="text-center py-16 backdrop-blur-md bg-white/5 rounded-3xl border border-white/10 max-w-2xl mx-auto">
                     <div className="text-6xl mb-6">🔍</div>
                     <h3 className="text-2xl font-bold text-white mb-4">
-                      No services found
+                      {t('servicesPage.noServicesFound')}
                     </h3>
                     <p className="text-gray-400 mb-8 max-w-md mx-auto px-4">
                       {services.length === 0 
-                        ? 'No services available at the moment.' 
-                        : `No services match your filters. Try adjusting your search criteria.`
-                      }
+                        ? t('servicesPage.noServicesAvailable')
+                        : t('servicesPage.noMatchFilters')}
                     </p>
                     <button
                       onClick={clearAllFilters}
                       className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-8 py-3 rounded-xl font-bold transition-all duration-300"
                     >
-                      Clear All Filters
+                      {t('servicesPage.filters.clearFilters')}
                     </button>
                   </div>
                 )}
@@ -449,27 +454,27 @@ const ServicesPage = () => {
           <div className="absolute inset-0 bg-black/20"></div>
           <div className="container mx-auto px-4 text-center relative z-10">
             <h2 className="text-2xl md:text-3xl lg:text-4xl font-black text-white mb-4 lg:mb-6">
-              NEED SOMETHING{' '}
+              {t('servicesPage.customNeedsTitle1')}{' '}
               <span className="bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-                CUSTOM?
+                {t('servicesPage.customNeedsTitle2')}
               </span>
             </h2>
             <p className="text-gray-300 text-base lg:text-lg mb-6 lg:mb-8 max-w-2xl mx-auto">
-              Can't find exactly what you're looking for? Contact us for a personalized service.
+              {t('servicesPage.customNeedsDescription')}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link
+              <LocalizedLink
                 to="/"
                 className="bg-gradient-to-r from-gray-700 to-gray-800 hover:from-gray-600 hover:to-gray-700 text-white px-6 lg:px-8 py-3 rounded-xl font-bold transition-all duration-300 border border-gray-600"
               >
-                ← BACK TO HOME
-              </Link>
-              <Link
+                ← {t('servicesPage.backToHome')}
+              </LocalizedLink>
+              <LocalizedLink
                 to="/support"
                 className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-6 lg:px-8 py-3 rounded-xl font-bold transition-all duration-300 transform hover:scale-105"
               >
-                📞 CUSTOM SERVICE
-              </Link>
+                📞 {t('servicesPage.customService')}
+              </LocalizedLink>
             </div>
           </div>
         </section>

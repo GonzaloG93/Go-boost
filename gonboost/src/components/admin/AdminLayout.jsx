@@ -1,4 +1,4 @@
-// src/components/admin/AdminLayout.jsx - VERSIÓN OPTIMIZADA PARA MÓVIL
+// src/components/admin/AdminLayout.jsx - VERSIÓN SIN DOBLE VERIFICACIÓN
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
@@ -14,7 +14,6 @@ const AdminLayout = ({ children }) => {
     const checkMobile = () => {
       const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
-      // En móvil, sidebar cerrado por defecto
       if (mobile) {
         setSidebarOpen(false);
       } else {
@@ -39,36 +38,14 @@ const AdminLayout = ({ children }) => {
     { path: '/admin/tickets', label: 'Soporte', icon: '🎫', description: 'Tickets de ayuda' },
   ];
 
-  // ✅ Cerrar sidebar al navegar en móvil
   const handleNavClick = () => {
-    if (isMobile) {
-      setSidebarOpen(false);
-    }
+    if (isMobile) setSidebarOpen(false);
   };
 
-  if (!user || user.role !== 'admin') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-blue-50 px-4">
-        <div className="text-center max-w-md mx-auto p-8">
-          <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <span className="text-2xl">🚫</span>
-          </div>
-          <h1 className="text-2xl font-bold text-red-600 mb-4">Acceso Denegado</h1>
-          <p className="text-gray-600 mb-6">No tienes permisos de administrador para acceder a esta sección.</p>
-          <button
-            onClick={() => navigate('/')}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors"
-          >
-            Volver al Inicio
-          </button>
-        </div>
-      </div>
-    );
-  }
-
+  // La protección ya la hace AdminRoute, aquí solo mostramos UI
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header del admin - Fijo arriba */}
+      {/* Header del admin */}
       <header className="fixed top-0 left-0 right-0 z-30 bg-gray-900 text-white shadow-lg h-14 md:h-16">
         <div className="flex justify-between items-center h-full px-3 md:px-6">
           <div className="flex items-center space-x-2 md:space-x-4">
@@ -86,15 +63,14 @@ const AdminLayout = ({ children }) => {
           </div>
           
           <div className="flex items-center space-x-2 md:space-x-4">
-            {/* Info de usuario - Oculto en móvil muy pequeño */}
             <div className="hidden sm:flex items-center space-x-2">
               <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
                 <span className="text-white text-xs md:text-sm font-bold">
-                  {user.username?.charAt(0).toUpperCase()}
+                  {user?.username?.charAt(0).toUpperCase()}
                 </span>
               </div>
               <div className="hidden lg:block">
-                <p className="text-sm font-medium">{user.username}</p>
+                <p className="text-sm font-medium">{user?.username}</p>
                 <p className="text-xs text-gray-400">Administrador</p>
               </div>
             </div>
@@ -110,7 +86,7 @@ const AdminLayout = ({ children }) => {
         </div>
       </header>
 
-      {/* Overlay para mobile - Cierra el sidebar al tocar fuera */}
+      {/* Overlay para mobile */}
       {sidebarOpen && isMobile && (
         <div 
           className="fixed inset-0 bg-black bg-opacity-50 z-40"
@@ -124,7 +100,6 @@ const AdminLayout = ({ children }) => {
       } ${isMobile && !sidebarOpen ? 'hidden' : ''}`}>
         {sidebarOpen && (
           <div className="h-full flex flex-col">
-            {/* Navegación del sidebar */}
             <nav className="flex-1 py-4 px-3">
               {menuItems.map((item) => {
                 const isActive = location.pathname === item.path;
@@ -152,17 +127,16 @@ const AdminLayout = ({ children }) => {
               })}
             </nav>
 
-            {/* Información del usuario en sidebar (solo escritorio) */}
             <div className="p-4 border-t border-gray-700 hidden md:block">
               <div className="flex items-center">
                 <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-white font-bold">
-                    {user.username?.charAt(0).toUpperCase()}
+                    {user?.username?.charAt(0).toUpperCase()}
                   </span>
                 </div>
                 <div className="ml-3 flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{user.username}</p>
-                  <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                  <p className="text-sm font-medium truncate">{user?.username}</p>
+                  <p className="text-xs text-gray-400 truncate">{user?.email}</p>
                 </div>
               </div>
             </div>
@@ -175,7 +149,6 @@ const AdminLayout = ({ children }) => {
         sidebarOpen ? 'md:ml-64' : 'md:ml-20'
       } ${isMobile ? 'ml-0' : ''}`}>
         <div className="p-3 md:p-6">
-          {/* Título de la página */}
           <div className="mb-4 md:mb-6">
             <h1 className="text-xl md:text-2xl font-bold text-gray-800">
               {menuItems.find(item => item.path === location.pathname)?.label || 'Dashboard'}
@@ -185,12 +158,10 @@ const AdminLayout = ({ children }) => {
             </p>
           </div>
           
-          {/* Contenido de la página */}
           <div className="bg-white rounded-xl shadow-sm p-4 md:p-6 overflow-x-auto">
             {children}
           </div>
 
-          {/* FOOTER DEL ADMIN */}
           <footer className="mt-4 md:mt-6 py-3 md:py-4 border-t border-gray-200 text-center text-gray-500 text-xs md:text-sm">
             <p>© {new Date().getFullYear()} Gonboost Unlimited - Admin Panel v1.0</p>
             <p className="mt-1 hidden sm:block">Sistema de gestión de servicios de boosting</p>

@@ -1,634 +1,587 @@
-// backend/utils/pricingCalculator.js - VERSIÓN COMPLETA CORREGIDA
+// frontend/src/utils/pricingCalculator.js - VERSIÓN COMPLETA CON DUNE AWAKENING Y BOSS KILLING D4
 
-const pricingConfig = {
-  basePrices: {
-    'leveling': 25, 'powerleveling': 35, 'powerleveling_paragon': 45,
-    'variable_leveling': 20, 'achievements': 20, 'currency_farming': 30,
-    'gold_farming': 25, 'item_farming': 28, 'bounty_services': 35,
-    'monolith_farming': 40, 'boss_killing': 45, 'uber_services': 65,
-    'greater_rift': 50, 'dungeon_clearing': 45, 'nightmare_dungeons': 45,
-    'mythic_plus': 75, 'raiding': 90, 'build_services': 60,
-    'legendary_crafting': 70, 'challenge_completion': 45, 'season_journey': 80,
-    'arena': 50, 'pvp_boost': 55, 'battle_cup': 45, 'coaching': 40,
-    'custom': 50, 'duo': 45, 'wins': 40, 'placement': 45,
-
-    // Builds Diablo 4
-    'builds': 60, 'builds_starter': 30, 'builds_ancestral': 50,
-    'builds_mythic': 150, 'builds_tormented': 200,
-
-    // Builds PoE
-    'poe_starter_build': 45, 'poe_endgame_build': 120,
-    'poe2_starter_build': 50, 'poe2_endgame_build': 130,
-
-    // Custom Build
-    'custom_build': 80,
-
-    // Packs Diablo 4
-    'd4_starter_pack': 60, 'd4_endgame_pack': 300,
-
-    // Packs Diablo 3
-    'd3_starter_pack': 45, 'd3_endgame_pack': 95,
-
-    // Packs Diablo 2
-    'd2_starter_pack': 40, 'd2_endgame_pack': 90,
-
-    // Packs Diablo Immortal
-    'immortal_starter_pack': 60, 'immortal_endgame_pack': 300,
-
-    // Packs WoW
-    'wow_starter_pack': 50, 'wow_endgame_pack': 110,
-    'classic_starter_pack': 45, 'classic_endgame_pack': 100,
-    'tbc_starter_pack': 349, 'tbc_endgame_pack': 849,
-
-    // Packs Path of Exile
-    'poe_starter_pack': 60, 'poe_endgame_pack': 300,
-    'poe2_starter_pack': 60, 'poe2_endgame_pack': 300,
-
-    // Packs Dune
-    'dune_starter_pack': 50, 'dune_endgame_pack': 120,
-
-    // Packs Last Epoch
-    'last_epoch_starter_pack': 45, 'last_epoch_endgame_pack': 100
-  },
-
-  // ✅ Precio por nivel según juego
-  pricePerLevel: {
-    'World of Warcraft Classic': {
-      'powerleveling': 1.5,
-      'leveling': 1.5,
-      'variable_leveling': 8.0
-    },
-    'World of Warcraft Retail': {
-      'powerleveling': 2.0,
-      'leveling': 2.0,
-      'variable_leveling': 2.5
-    },
-    'Diablo 4': {
-      'powerleveling': 0.8,
-      'powerleveling_paragon': 0.5,
-      'variable_leveling': 0.15
-    },
-    'Diablo 3': {
-      'powerleveling': 0.5,
-      'powerleveling_paragon': 0.15
-    },
-    'Diablo 2 Resurrected': {
-      'powerleveling': 0.8,
-      'leveling': 0.8
-    },
-    'Diablo Immortal': {
-      'powerleveling': 0.6,
-      'powerleveling_paragon': 0.3
-    },
-    'Path of Exile': {
-      'powerleveling': 0.6,
-      'leveling': 0.6
-    },
-    'Path of Exile 2': {
-      'powerleveling': 0.7,
-      'leveling': 0.7
-    },
-    'Last Epoch': {
-      'powerleveling': 0.6,
-      'leveling': 0.6
-    },
-    'Dune Awakening': {
-      'powerleveling': 0.8,
-      'leveling': 0.8
-    }
-  },
-
-  gameModifiers: {
-    'Call of Duty': 1.2, 'Call of Duty: Warzone': 1.3, 'Call of Duty: Modern Warfare': 1.2,
-    'Diablo 4': 1.0, 'Diablo 3': 0.9, 'Diablo 2 Resurrected': 0.9,
-    'Diablo Immortal': 0.8, 'Dune Awakening': 1.1,
-    'Path of Exile': 0.9, 'Path of Exile 2': 1.0,
-    'World of Warcraft Retail': 1.4, 'World of Warcraft Classic': 1.3,
-    'Last Epoch': 0.8, 'Battlefield 6': 1.2
-  },
-
-  modifiers: {
-    priority: 1.5, streaming: 1.25, duo_queue: 1.4,
-    offpeak: 0.85, specific_build: 1.3, hardcore: 1.6
-  },
-
-  volumeDiscounts: [
-    { threshold: 5, discount: 0.95 },
-    { threshold: 10, discount: 0.90 },
-    { threshold: 20, discount: 0.85 }
-  ],
-
-  // ✅ RANGOS DE NIVEL PARA LEVELING
-  levelRanges: {
-    'World of Warcraft Classic': {
-      powerleveling: [
-        { from: 1, to: 10, price: 15 },
-        { from: 11, to: 20, price: 25 },
-        { from: 21, to: 30, price: 40 },
-        { from: 31, to: 40, price: 60 },
-        { from: 41, to: 50, price: 85 },
-        { from: 51, to: 60, price: 115 }
-      ],
-      leveling: [
-        { from: 1, to: 10, price: 15 },
-        { from: 11, to: 20, price: 25 },
-        { from: 21, to: 30, price: 40 },
-        { from: 31, to: 40, price: 60 },
-        { from: 41, to: 50, price: 85 },
-        { from: 51, to: 60, price: 115 }
-      ],
-      variable_leveling: [
-        { from: 58, to: 60, price: 25 },
-        { from: 60, to: 62, price: 40 },
-        { from: 62, to: 64, price: 60 },
-        { from: 64, to: 66, price: 85 },
-        { from: 66, to: 68, price: 115 },
-        { from: 68, to: 70, price: 150 }
-      ]
-    },
-    'World of Warcraft Retail': {
-      powerleveling: [
-        { from: 1, to: 20, price: 20 },
-        { from: 21, to: 40, price: 40 },
-        { from: 41, to: 60, price: 70 },
-        { from: 61, to: 70, price: 100 }
-      ],
-      leveling: [
-        { from: 1, to: 20, price: 20 },
-        { from: 21, to: 40, price: 40 },
-        { from: 41, to: 60, price: 70 },
-        { from: 61, to: 70, price: 100 }
-      ]
-    },
-    'Diablo 4': {
-      powerleveling: [
-        { from: 1, to: 20, price: 12 },
-        { from: 21, to: 40, price: 22 },
-        { from: 41, to: 60, price: 32 }
-      ],
-      powerleveling_paragon: [
-        { from: 1, to: 50, price: 15 },
-        { from: 51, to: 100, price: 30 },
-        { from: 101, to: 150, price: 50 },
-        { from: 151, to: 200, price: 75 },
-        { from: 201, to: 250, price: 105 },
-        { from: 251, to: 300, price: 140 }
-      ],
-      variable_leveling: [
-        { from: 1, to: 200, price: 30 },
-        { from: 201, to: 400, price: 55 },
-        { from: 401, to: 600, price: 80 },
-        { from: 601, to: 800, price: 105 },
-        { from: 801, to: 1000, price: 130 }
-      ]
-    },
-    'Diablo 3': {
-      powerleveling: [
-        { from: 1, to: 30, price: 10 },
-        { from: 31, to: 60, price: 20 },
-        { from: 61, to: 70, price: 15 }
-      ],
-      powerleveling_paragon: [
-        { from: 1, to: 200, price: 25 },
-        { from: 201, to: 400, price: 45 },
-        { from: 401, to: 600, price: 70 },
-        { from: 601, to: 800, price: 100 },
-        { from: 801, to: 1000, price: 135 },
-        { from: 1001, to: 1200, price: 175 }
-      ]
-    },
-    'Path of Exile': {
-      powerleveling: [
-        { from: 1, to: 40, price: 20 },
-        { from: 41, to: 60, price: 30 },
-        { from: 61, to: 80, price: 45 },
-        { from: 81, to: 100, price: 65 }
-      ]
-    },
-    'Path of Exile 2': {
-      powerleveling: [
-        { from: 1, to: 40, price: 25 },
-        { from: 41, to: 60, price: 35 },
-        { from: 61, to: 80, price: 50 },
-        { from: 81, to: 100, price: 70 }
-      ]
-    },
-    'Last Epoch': {
-      powerleveling: [
-        { from: 1, to: 30, price: 15 },
-        { from: 31, to: 60, price: 30 },
-        { from: 61, to: 100, price: 50 }
-      ]
-    },
-    'Diablo 2 Resurrected': {
-      powerleveling: [
-        { from: 1, to: 25, price: 15 },
-        { from: 26, to: 50, price: 30 },
-        { from: 51, to: 75, price: 50 },
-        { from: 76, to: 99, price: 75 }
-      ]
-    }
-  },
-
-  maxLevels: {
-    'Diablo 4': { powerleveling: 60, powerleveling_paragon: 300, variable_leveling: 1000 },
-    'Diablo 3': { powerleveling: 70, powerleveling_paragon: 20000, variable_leveling: 20000 },
-    'Diablo 2 Resurrected': 99,
-    'Diablo Immortal': { powerleveling: 60, powerleveling_paragon: 999 },
-    'Last Epoch': 100,
-    'Path of Exile': 100,
-    'Path of Exile 2': 100,
-    'World of Warcraft Retail': 80,
-    'World of Warcraft Classic': 60,
-    'Dune Awakening': 60
-  },
-
-  variableLevelingConfig: {
-    defaultMin: 1,
-    defaultMax: 1000,
-    pricePerLevel: 0.12,
-    volumeDiscounts: [
-      { threshold: 100, discount: 0.95 },
-      { threshold: 250, discount: 0.90 },
-      { threshold: 500, discount: 0.85 },
-      { threshold: 750, discount: 0.80 }
-    ]
-  }
+const MAX_LEVELS = {
+  'Diablo 4': { 'leveling': 60, 'powerleveling': 60, 'paragon_leveling': 300, 'default': 100 },
+  'Diablo 3': { 'leveling': 70, 'powerleveling': 70, 'paragon_leveling': 20000, 'default': 70 },
+  'Diablo 2 Resurrected': { 'leveling': 99, 'powerleveling': 99, 'default': 99 },
+  'Diablo Immortal': { 'leveling': 60, 'powerleveling': 60, 'paragon_leveling': 999, 'default': 60 },
+  'World of Warcraft Retail': { 'leveling': 80, 'powerleveling': 80, 'default': 80 },
+  'World of Warcraft Classic': { 'leveling': 85, 'powerleveling': 85, 'default': 85 },
+  'Path of Exile': { 'leveling': 100, 'powerleveling': 100, 'default': 100 },
+  'Path of Exile 2': { 'leveling': 100, 'powerleveling': 100, 'poe2_leveling_40': 40, 'poe2_leveling_70': 70, 'poe2_leveling_90': 90, 'default': 100 },
+  'Dune Awakening': { 'leveling': 200, 'powerleveling': 200, 'default': 200 },
+  'Last Epoch': { 'leveling': 100, 'powerleveling': 100, 'default': 100 }
 };
 
-class PricingCalculator {
-  constructor() {
-    this.config = pricingConfig;
-    this.serviceNames = this._initServiceNames();
-    this.modifierNames = this._initModifierNames();
-    this.quantityUnits = this._initQuantityUnits();
-  }
+const PRICE_PER_LEVEL = {
+  'Diablo 4': { 'leveling': 0.17, 'powerleveling': 0.17, 'default': 0.17 },
+  'Diablo 3': { 'leveling': 0.8, 'powerleveling': 0.8, 'paragon_leveling': 0.05, 'default': 0.8 },
+  'Diablo 2 Resurrected': { 'leveling': 2.0, 'powerleveling': 2.0, 'default': 2.0 },
+  'Diablo Immortal': { 'leveling': 1.2, 'powerleveling': 1.2, 'paragon_leveling': 0.08, 'default': 1.2 },
+  'World of Warcraft Retail': { 'leveling': 3.5, 'powerleveling': 3.5, 'default': 3.5 },
+  'World of Warcraft Classic': { 'leveling': 4.0, 'powerleveling': 4.0, 'default': 4.0 },
+  'Path of Exile': { 'leveling': 1.2, 'powerleveling': 1.2, 'default': 1.2 },
+  'Path of Exile 2': { 'leveling': 1.5, 'powerleveling': 1.5, 'poe2_leveling_40': 0.6, 'poe2_leveling_70': 0.8, 'poe2_leveling_90': 1.0, 'default': 1.5 },
+  'Dune Awakening': { 'leveling': 1.80, 'powerleveling': 1.80, 'default': 1.80 },
+  'Last Epoch': { 'leveling': 1.0, 'powerleveling': 1.0, 'default': 1.0 }
+};
 
-  // ✅ MÉTODO PRINCIPAL DE CÁLCULO
-  calculatePrice(serviceType, serviceDetails = {}, game, options = {}) {
-    console.log('🔍 PricingCalculator:', { serviceType, game, currentLevel: serviceDetails.currentLevel, desiredLevel: serviceDetails.desiredLevel });
+const PARAGON_TIERS_D4 = [
+  { min: 1, max: 100, pricePerLevel: 0.10 },
+  { min: 101, max: 200, pricePerLevel: 0.50 },
+  { min: 201, max: 300, pricePerLevel: 2.60 }
+];
 
-    // Si tiene basePrice definido, usarlo
-    if (serviceDetails.basePrice !== undefined && serviceDetails.basePrice !== null && serviceDetails.basePrice > 0) {
-      return this._calculateWithBasePrice(serviceType, serviceDetails, game, options);
-    }
+const PARAGON_TIERS_D3 = [
+  { min: 1, max: 1000, pricePerLevel: 0.05 },
+  { min: 1001, max: 5000, pricePerLevel: 0.03 },
+  { min: 5001, max: 20000, pricePerLevel: 0.02 }
+];
 
-    // Packs y bundles - precio fijo
-    if (serviceType?.includes('_pack') || serviceType?.startsWith('bundle_')) {
-      const packPrice = this.config.basePrices[serviceType] || serviceDetails.basePrice || 60;
-      serviceDetails.basePrice = packPrice;
-      return this._calculateWithBasePrice(serviceType, serviceDetails, game, options);
-    }
+const DUNE_LEVELING_TIERS = [
+  { min: 1, max: 100, pricePerLevel: 1.20 },
+  { min: 101, max: 150, pricePerLevel: 1.80 },
+  { min: 151, max: 200, pricePerLevel: 3.00 }
+];
 
-    // Builds - precio fijo
-    if (serviceType?.includes('build') || serviceType === 'runewords' || serviceType === 'build_services' || serviceType === 'custom_build') {
-      const buildPrice = this.config.basePrices[serviceType] || serviceDetails.basePrice || 60;
-      serviceDetails.basePrice = buildPrice;
-      return this._calculateWithBasePrice(serviceType, serviceDetails, game, options);
-    }
+const BASE_PRICES = {
+  // PoE 2
+  'poe2_build_starter': 40, 'poe2_build_advanced': 65, 'poe2_build_endgame': 85,
+  'poe2_leveling_40': 25, 'poe2_leveling_70': 55, 'poe2_leveling_90': 95,
+  'poe2_starter_pack': 105, 'poe2_endgame_pack': 225,
+  
+  // Diablo 4
+  'builds_starter': 30, 'builds_ancestral': 50, 'builds_mythic': 150, 'builds_tormented': 200,
+  'd4_starter_pack': 60, 'd4_endgame_pack': 300, 'custom_build': 80,
+  
+  // D4 Bosses
+  'boss_andariel': 1.49,
+  'boss_duriel': 1.49,
+  'boss_belial': 1.49,
+  'boss_harbinger': 1.49,
+  'boss_urivar': 1.49,
+  'boss_zir': 1.49,
+  'boss_varshan': 1.49,
+  'boss_grigoire': 1.49,
+  'boss_beast': 1.49,
+  'boss_butcher': 1.49,
+  'boss_bartuc': 2.54,
+  
+  // Dune Awakening
+  'dune_base_construction': 20,
+  'dune_craft_vehicle': 10,
+  'dune_starter_pack': 45, 'dune_advanced_pack': 99, 'dune_endgame_pack': 199,
+  'powerleveling': 1.20, 'leveling': 1.20, 'resource_farming': 35, 'currency_farming': 30,
+  
+  // Diablo 3
+  'd3_starter_pack': 45, 'd3_endgame_pack': 95,
+  
+  // Diablo 2
+  'd2_starter_pack': 40, 'd2_endgame_pack': 90,
+  
+  // Diablo Immortal
+  'immortal_starter_pack': 60, 'immortal_endgame_pack': 300,
+  
+  // WoW
+  'wow_starter_pack': 50, 'wow_endgame_pack': 110,
+  'classic_starter_pack': 45, 'classic_endgame_pack': 100,
+  'tbc_starter_pack': 349, 'tbc_endgame_pack': 849,
+  
+  // PoE
+  'poe_starter_pack': 60, 'poe_endgame_pack': 300,
+  'poe_starter_build': 45, 'poe_endgame_build': 120,
+  
+  // Last Epoch
+  'last_epoch_starter_pack': 45, 'last_epoch_endgame_pack': 100,
+  
+  // Generales
+  'builds': 60, 'coaching': 40, 'boss_killing': 45, 'uber_services': 65,
+  'mythic_plus': 75, 'raiding': 90, 'gold_farming': 25, 'item_farming': 28,
+  'pvp_boost': 55, 'arena': 50, 'placement': 45, 'wins': 40,
+  'dungeon_clearing': 35, 'nightmare_dungeons': 45, 'greater_rift': 50,
+  'the_pit_artificer': 55, 'runewords': 40, 'bounty_services': 30,
+  'monolith_farming': 40, 'legendary_crafting': 50, 'achievements': 30,
+  'variable_leveling': 0, 'powerleveling_d4': 0.17, 'paragon_leveling': 0
+};
 
-    // Servicios de leveling - cálculo por niveles
-    if (this._isLevelingService(serviceType)) {
-      return this._calculateLevelingPrice(serviceType, serviceDetails, game, options);
-    }
+// Helper functions
+const formatBossName = (bossKey) => {
+  const names = {
+    'andariel': 'Andariel', 'duriel': 'Duriel', 'belial': 'Belial',
+    'harbinger': 'Harbinger of Hatred', 'urivar': 'Urivar', 'zir': 'Lord Zir',
+    'varshan': 'Varshan', 'grigoire': 'Grigoire', 'beast': 'Beast in the Ice',
+    'butcher': 'The Butcher', 'bartuc': 'Bartuc'
+  };
+  return names[bossKey] || bossKey;
+};
 
-    // Precio del catálogo
-    const catalogPrice = this.config.basePrices[serviceType];
-    if (catalogPrice && catalogPrice > 0) {
-      serviceDetails.basePrice = catalogPrice;
-      return this._calculateWithBasePrice(serviceType, serviceDetails, game, options);
-    }
+const getMaxLevel = (game, serviceType) => {
+  const gameConfig = MAX_LEVELS[game];
+  if (!gameConfig) return 100;
+  return gameConfig[serviceType] || gameConfig.default || 100;
+};
 
-    // Fallback
-    return this._calculateDefaultPrice(serviceType, serviceDetails, game, options);
-  }
+const getPricePerLevel = (game, serviceType) => {
+  const gameConfig = PRICE_PER_LEVEL[game];
+  if (!gameConfig) return 1.5;
+  return gameConfig[serviceType] || gameConfig.default || 1.5;
+};
 
-  _calculateLevelingPrice(serviceType, serviceDetails, game, options) {
-    const currentLevel = serviceDetails.currentLevel || 1;
-    const desiredLevel = serviceDetails.desiredLevel || 10;
-    
-    if (currentLevel >= desiredLevel) {
-      return this.config.basePrices[serviceType] || 35;
-    }
+const isLevelingService = (serviceType) => {
+  const levelingTypes = [
+    'leveling', 'powerleveling', 'paragon_leveling', 'variable_leveling',
+    'poe2_leveling_40', 'poe2_leveling_70', 'poe2_leveling_90'
+  ];
+  return levelingTypes.includes(serviceType);
+};
 
-    const levelsToGain = desiredLevel - currentLevel;
-    const basePrice = serviceDetails.basePrice || this.config.basePrices[serviceType] || 35;
-    const gamePricePerLevel = this.config.pricePerLevel[game] || {};
-    const pricePerLevel = gamePricePerLevel[serviceType] || this.config.variableLevelingConfig.pricePerLevel || 1.0;
-    
-    let totalPrice = basePrice + (levelsToGain * pricePerLevel);
+const supportsQuantity = (serviceType) => {
+  const quantityTypes = [
+    'boss_killing', 'mythic_plus', 'wins', 'coaching', 'dungeon_clearing',
+    'currency_farming', 'uber_services', 'nightmare_dungeons', 'greater_rift',
+    'the_pit_artificer', 'arena', 'placement', 'resource_farming'
+  ];
+  return quantityTypes.includes(serviceType);
+};
 
-    console.log(`📊 Leveling calculation:`, { currentLevel, desiredLevel, levelsToGain, basePrice, pricePerLevel, totalPrice });
+const formatServiceName = (serviceType) => {
+  const names = {
+    'powerleveling': 'Power Leveling', 'leveling': 'Leveling', 'paragon_leveling': 'Paragon Leveling',
+    'poe2_leveling_40': 'Leveling 1-40', 'poe2_leveling_70': 'Leveling 1-70', 'poe2_leveling_90': 'Leveling 1-90',
+    'builds_starter': 'Starter Build', 'builds_ancestral': 'Ancestral Build',
+    'builds_mythic': 'Mythic Build', 'builds_tormented': 'Tormented Build',
+    'poe2_build_starter': 'PoE 2 Starter Build', 'poe2_build_advanced': 'PoE 2 Advanced Build',
+    'poe2_build_endgame': 'PoE 2 Endgame Build', 'custom_build': 'Custom Build',
+    'coaching': 'Coaching Session', 'boss_killing': 'Boss Killing', 'uber_services': 'Uber Boss Service',
+    'mythic_plus': 'Mythic+ Dungeon', 'raiding': 'Raid Completion',
+    'currency_farming': 'Currency Farming', 'gold_farming': 'Gold Farming', 'resource_farming': 'Resource Farming',
+    'pvp_boost': 'PvP Boost', 'arena': 'Arena Matches', 'placement': 'Placement Matches', 'wins': 'Ranked Wins',
+    'dune_starter_pack': 'Starter Bundle', 'dune_advanced_pack': 'Advanced Bundle',
+    'dune_endgame_pack': 'Endgame Bundle', 'dune_base_construction': 'Base Construction',
+    'dune_craft_vehicle': 'Craft Vehicle'
+  };
+  return names[serviceType] || serviceType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+};
 
-    const gameModifier = this.config.gameModifiers[game] || 1.0;
-    totalPrice *= gameModifier;
-    totalPrice = this._applyModifiers(totalPrice, options);
+// Pricing calculation functions
+const calculatePowerlevelingPriceD4 = (currentLevel, desiredLevel) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const pricePerLevel = 0.17;
+  const levels = desiredLevel - currentLevel;
+  const totalPrice = levels * pricePerLevel;
+  return { totalPrice, breakdown: [{ item: `Levels ${currentLevel}-${desiredLevel} (${levels} levels × $${pricePerLevel.toFixed(2)})`, amount: totalPrice }] };
+};
 
-    return Math.max(15, Math.round(totalPrice));
-  }
-
-  _calculateWithBasePrice(serviceType, serviceDetails, game, options) {
-    let finalPrice = serviceDetails.basePrice;
-    const quantity = serviceDetails.quantity || 1;
-
-    if (quantity > 1) {
-      finalPrice = serviceDetails.basePrice * quantity;
-      for (let i = this.config.volumeDiscounts.length - 1; i >= 0; i--) {
-        const discount = this.config.volumeDiscounts[i];
-        if (quantity >= discount.threshold) {
-          finalPrice *= discount.discount;
-          break;
-        }
+const calculateParagonPriceD4 = (currentLevel, desiredLevel) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const breakdown = [];
+  let totalPrice = 0;
+  let remainingStart = currentLevel;
+  for (const tier of PARAGON_TIERS_D4) {
+    if (remainingStart >= desiredLevel) break;
+    const tierStart = Math.max(remainingStart, tier.min);
+    const tierEnd = Math.min(desiredLevel, tier.max);
+    if (tierStart < tierEnd) {
+      const levelsInTier = tierEnd - tierStart;
+      const tierPrice = levelsInTier * tier.pricePerLevel;
+      if (levelsInTier > 0) {
+        totalPrice += tierPrice;
+        breakdown.push({ item: `Paragon ${tierStart}-${tierEnd} (${levelsInTier} levels × $${tier.pricePerLevel.toFixed(2)})`, amount: tierPrice });
       }
+      remainingStart = tierEnd;
     }
+  }
+  return { totalPrice, breakdown };
+};
 
-    const isFixedPriceService = serviceType?.includes('_pack') || 
-                                serviceType?.includes('build') || 
-                                serviceType === 'custom_build';
+const calculateParagonPriceD3 = (currentLevel, desiredLevel) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const breakdown = [];
+  let totalPrice = 0;
+  let remainingStart = currentLevel;
+  for (const tier of PARAGON_TIERS_D3) {
+    if (remainingStart >= desiredLevel) break;
+    const tierStart = Math.max(remainingStart, tier.min);
+    const tierEnd = Math.min(desiredLevel, tier.max);
+    if (tierStart < tierEnd) {
+      const levelsInTier = tierEnd - tierStart;
+      const tierPrice = levelsInTier * tier.pricePerLevel;
+      totalPrice += tierPrice;
+      breakdown.push({ item: `Paragon ${tierStart}-${tierEnd} (${levelsInTier} levels × $${tier.pricePerLevel})`, amount: tierPrice });
+      remainingStart = tierEnd;
+    }
+  }
+  return { totalPrice, breakdown };
+};
 
-    if (!isFixedPriceService) {
-      const gameModifier = this.config.gameModifiers[game] || 1.0;
-      if (gameModifier !== 1.0) {
-        finalPrice *= gameModifier;
+const calculateParagonPriceImmortal = (currentLevel, desiredLevel) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const pricePerLevel = PRICE_PER_LEVEL['Diablo Immortal']?.paragon_leveling || 0.08;
+  const levels = desiredLevel - currentLevel;
+  const totalPrice = levels * pricePerLevel;
+  return { totalPrice, breakdown: [{ item: `${levels} Paragon levels × $${pricePerLevel}`, amount: totalPrice }] };
+};
+
+const calculateDuneLevelingPrice = (currentLevel, desiredLevel) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const breakdown = [];
+  let totalPrice = 0;
+  let remainingStart = currentLevel;
+  for (const tier of DUNE_LEVELING_TIERS) {
+    if (remainingStart >= desiredLevel) break;
+    const tierStart = Math.max(remainingStart, tier.min);
+    const tierEnd = Math.min(desiredLevel, tier.max);
+    if (tierStart < tierEnd) {
+      const levelsInTier = tierEnd - tierStart;
+      const tierPrice = levelsInTier * tier.pricePerLevel;
+      if (levelsInTier > 0) {
+        totalPrice += tierPrice;
+        breakdown.push({ item: `Levels ${tierStart}-${tierEnd} (${levelsInTier} levels × $${tier.pricePerLevel.toFixed(2)})`, amount: tierPrice });
       }
+      remainingStart = tierEnd;
     }
-
-    finalPrice = this._applyModifiers(finalPrice, options);
-    return Math.max(15, Math.round(finalPrice));
   }
+  return { totalPrice, breakdown };
+};
 
-  _calculateDefaultPrice(serviceType, serviceDetails, game, options) {
-    const basePrice = serviceDetails.basePrice || this.config.basePrices[serviceType] || 35;
-    let finalPrice = basePrice;
-    const gameModifier = this.config.gameModifiers[game] || 1.0;
-    finalPrice *= gameModifier;
-    finalPrice = this._applyModifiers(finalPrice, options);
-    return Math.max(15, Math.round(finalPrice));
-  }
+const calculateSimpleLevelingPrice = (game, serviceType, currentLevel, desiredLevel, basePriceOverride) => {
+  if (currentLevel >= desiredLevel) return { totalPrice: 0, breakdown: [] };
+  const isDiablo4Leveling = game === 'Diablo 4' && (serviceType === 'powerleveling' || serviceType === 'leveling');
+  let basePrice = 0;
+  if (!isDiablo4Leveling) basePrice = basePriceOverride || BASE_PRICES[serviceType] || 35;
+  const pricePerLevel = getPricePerLevel(game, serviceType);
+  const levels = desiredLevel - currentLevel;
+  let totalPrice = basePrice + (levels * pricePerLevel);
+  const gameModifiers = {
+    'World of Warcraft Classic': 1.3, 'World of Warcraft Retail': 1.4, 'Diablo 4': 1.0,
+    'Diablo 3': 0.9, 'Path of Exile': 0.9, 'Path of Exile 2': 1.0, 'Dune Awakening': 1.0
+  };
+  const modifier = gameModifiers[game] || 1.0;
+  totalPrice = totalPrice * modifier;
+  const breakdown = [];
+  if (basePrice > 0) breakdown.push({ item: `Base Service (${formatServiceName(serviceType)})`, amount: basePrice });
+  breakdown.push({ item: `${levels} levels × $${pricePerLevel}`, amount: levels * pricePerLevel });
+  return { totalPrice, breakdown };
+};
 
-  getPriceBreakdown(serviceType, serviceDetails = {}, game, options = {}) {
-    console.log('📊 Getting breakdown for:', { serviceType, game });
+const calculatePoE2LevelingPrice = (serviceType) => {
+  const prices = { 'poe2_leveling_40': 25, 'poe2_leveling_70': 55, 'poe2_leveling_90': 95 };
+  const names = { 'poe2_leveling_40': 'Leveling 1-40', 'poe2_leveling_70': 'Leveling 1-70', 'poe2_leveling_90': 'Leveling 1-90' };
+  const price = prices[serviceType] || 55;
+  return { totalPrice: price, breakdown: [{ item: names[serviceType] || formatServiceName(serviceType), amount: price }] };
+};
 
-    if (serviceType?.includes('_pack') || serviceType?.includes('build') || serviceType === 'custom_build') {
-      return this._getFixedPriceBreakdown(serviceType, serviceDetails, game, options);
-    }
-
-    if (this._isLevelingService(serviceType)) {
-      return this._getLevelingBreakdown(serviceType, serviceDetails, game, options);
-    }
-
-    if (this._supportsQuantity(serviceType)) {
-      return this._getQuantityBreakdown(serviceType, serviceDetails, game, options);
-    }
-
-    return this._getDefaultBreakdown(serviceType, serviceDetails, game, options);
-  }
-
-  _getLevelingBreakdown(serviceType, serviceDetails, game, options) {
-    const breakdown = [];
-    const currentLevel = serviceDetails.currentLevel || 1;
-    const desiredLevel = serviceDetails.desiredLevel || 10;
-    const levelsToGain = Math.max(0, desiredLevel - currentLevel);
-    
-    const basePrice = serviceDetails.basePrice || this.config.basePrices[serviceType] || 35;
-    const gamePricePerLevel = this.config.pricePerLevel[game] || {};
-    const pricePerLevel = gamePricePerLevel[serviceType] || 1.0;
-    
-    const levelCost = levelsToGain * pricePerLevel;
-    let totalPrice = basePrice + levelCost;
-
-    breakdown.push({
-      item: `Base Service (${this.serviceNames[serviceType] || serviceType})`,
-      amount: basePrice
-    });
-
-    if (levelsToGain > 0) {
-      breakdown.push({
-        item: `${levelsToGain} levels ($${pricePerLevel}/level)`,
-        amount: Math.round(levelCost)
-      });
-    }
-
-    const gameModifier = this.config.gameModifiers[game] || 1.0;
-    if (gameModifier !== 1.0) {
-      const modifierAmount = totalPrice * (gameModifier - 1);
-      breakdown.push({
-        item: `${game} modifier`,
-        amount: Math.round(modifierAmount)
-      });
-      totalPrice *= gameModifier;
-    }
-
-    totalPrice = this._applyModifiers(totalPrice, options);
-    totalPrice = Math.max(15, Math.round(totalPrice));
-
-    breakdown.push({
-      item: 'TOTAL',
-      amount: totalPrice,
-      isTotal: true
-    });
-
-    return breakdown;
-  }
-
-  _getFixedPriceBreakdown(serviceType, serviceDetails, game, options) {
-    const breakdown = [];
-    const basePrice = serviceDetails.basePrice || this.config.basePrices[serviceType] || 60;
-    
-    breakdown.push({
-      item: this.serviceNames[serviceType] || serviceType,
-      amount: basePrice
-    });
-    
-    breakdown.push({
-      item: 'TOTAL',
-      amount: basePrice,
-      isTotal: true
-    });
-    
-    return breakdown;
-  }
-
-  _getQuantityBreakdown(serviceType, serviceDetails, game, options) {
-    const breakdown = [];
-    const quantity = serviceDetails.quantity || 1;
-    const pricePerUnit = serviceDetails.basePrice || this.config.basePrices[serviceType] || 35;
-    let totalPrice = pricePerUnit * quantity;
-
-    breakdown.push({
-      item: `${this.serviceNames[serviceType] || serviceType} × ${quantity}`,
-      amount: totalPrice
-    });
-
-    for (let i = this.config.volumeDiscounts.length - 1; i >= 0; i--) {
-      if (quantity >= this.config.volumeDiscounts[i].threshold) {
-        const discountPercent = Math.round((1 - this.config.volumeDiscounts[i].discount) * 100);
-        const discountAmount = totalPrice * (1 - this.config.volumeDiscounts[i].discount);
-        breakdown.push({
-          item: `Volume discount (${discountPercent}%)`,
-          amount: -Math.round(discountAmount)
-        });
-        totalPrice = Math.round(totalPrice * this.config.volumeDiscounts[i].discount);
-        break;
-      }
-    }
-
-    breakdown.push({
-      item: 'TOTAL',
-      amount: totalPrice,
-      isTotal: true
-    });
-
-    return breakdown;
-  }
-
-  _getDefaultBreakdown(serviceType, serviceDetails, game, options) {
-    const breakdown = [];
-    const basePrice = serviceDetails.basePrice || this.config.basePrices[serviceType] || 35;
-    
-    breakdown.push({
-      item: this.serviceNames[serviceType] || serviceType,
-      amount: basePrice
-    });
-    
-    breakdown.push({
-      item: 'TOTAL',
-      amount: basePrice,
-      isTotal: true
-    });
-    
-    return breakdown;
-  }
-
-  _applyModifiers(basePrice, options = {}) {
-    let finalPrice = basePrice;
-    Object.keys(options).forEach(option => {
-      if (options[option] && this.config.modifiers[option]) {
-        finalPrice *= this.config.modifiers[option];
-      }
-    });
-    return Math.round(finalPrice);
-  }
-
-  _supportsQuantity(serviceType) {
-    return ['wins', 'placement', 'arena', 'boss_killing', 'currency_farming', 
-            'item_farming', 'greater_rift', 'dungeon_clearing', 'bounty_services', 
-            'monolith_farming', 'coaching', 'uber_services', 'mythic_plus', 
-            'raiding', 'nightmare_dungeons'].includes(serviceType);
-  }
-
-  _isLevelingService(serviceType) {
-    return ['leveling', 'powerleveling', 'powerleveling_paragon', 'variable_leveling'].includes(serviceType);
-  }
-
-  // ✅ MÉTODO CORREGIDO - getPriceRanges
-  getPriceRanges(game, serviceType) {
-    const gameRanges = this.config.levelRanges?.[game];
-    if (!gameRanges) return [];
-    return gameRanges[serviceType] || [];
-  }
-
-  getPricePerLevel(game, serviceType) {
-    const gamePrices = this.config.pricePerLevel[game] || {};
-    return gamePrices[serviceType] || 1.0;
-  }
-
-  getMaxLevel(game, serviceType) {
-    const gameMax = this.config.maxLevels[game];
-    if (!gameMax) return 100;
-    if (typeof gameMax === 'object') return gameMax[serviceType] || 100;
-    return gameMax;
-  }
-
-  supportsQuantity(serviceType) { 
-    return this._supportsQuantity(serviceType); 
+const calculateBossKillingPriceD4 = (serviceDetails, options = {}) => {
+  const selectedBoss = options.selectedBoss || 'andariel';
+  const runs = Number(serviceDetails.quantity) || 50;
+  const bossKey = `boss_${selectedBoss}`;
+  const basePricePerRun = BASE_PRICES[bossKey] || 1.49;
+  
+  // Price scaling by quantity - UPDATED DISCOUNTS
+  let priceMultiplier = 1.0;
+  
+  if (runs <= 25) {
+    priceMultiplier = 1.00;
+  } else if (runs <= 50) {
+    priceMultiplier = 0.95;  // 5% discount
+  } else if (runs <= 100) {
+    priceMultiplier = 0.90;  // 10% discount
+  } else {
+    priceMultiplier = 0.85;  // 15% discount
   }
   
-  isLevelingService(serviceType) { 
-    return this._isLevelingService(serviceType); 
-  }
-
-  getServicePrice(serviceType, serviceDetails = {}) {
-    if (serviceDetails.basePrice && serviceDetails.basePrice > 0) return serviceDetails.basePrice;
-    return this.config.basePrices[serviceType] || 35;
-  }
-
-  formatServiceName(serviceType) {
-    const customNames = {
-      'powerleveling': 'Power Leveling',
-      'powerleveling_paragon': 'Paragon Power Leveling',
-      'variable_leveling': 'Variable Leveling',
-      'leveling': 'Level Boost',
-      'builds_starter': 'Starter Build',
-      'builds_ancestral': 'Ancestral Build',
-      'builds_mythic': 'Mythic Build',
-      'builds_tormented': 'Tormented Build',
-      'd4_starter_pack': 'Starter Pack (D4)',
-      'd4_endgame_pack': 'Endgame Pack (D4)',
-      'poe_starter_pack': 'Starter Pack (PoE)',
-      'poe_endgame_pack': 'Endgame Pack (PoE)',
-      'poe2_starter_pack': 'Starter Pack (PoE 2)',
-      'poe2_endgame_pack': 'Endgame Pack (PoE 2)',
-      'tbc_starter_pack': 'TBC Starter Pack - Silver',
-      'tbc_endgame_pack': 'TBC End Game Pack - Platinum',
-      'custom_build': 'Custom Build'
-    };
-    return customNames[serviceType] || this.serviceNames[serviceType] || serviceType;
-  }
-
-  formatModifierName(modifier) { 
-    return this.modifierNames[modifier] || modifier; 
+  const adjustedPricePerRun = basePricePerRun * priceMultiplier;
+  let total = adjustedPricePerRun * runs;
+  
+  // Add materials if selected
+  if (options.includeMaterials) {
+    const bossConfig = options.bossConfig || {};
+    const matPrice = bossConfig.materialPrice || 0.50;
+    const matSets = Number(options.materialSets) || runs;
+    total += matPrice * matSets;
   }
   
-  getQuantityUnit(serviceType) { 
-    return this.quantityUnits[serviceType] || 'units'; 
+  return total;
+};
+
+const calculatePrice = (serviceType, serviceDetails, game, options = {}) => {
+  const currentLevel = Number(serviceDetails.currentLevel) || 1;
+  const desiredLevel = Number(serviceDetails.desiredLevel) || 10;
+  const basePrice = Number(serviceDetails.basePrice) || 0;
+
+  // D4 Boss Killing
+  if (serviceType === 'boss_killing' && game === 'Diablo 4') {
+    return calculateBossKillingPriceD4(serviceDetails, options);
   }
 
-  _initServiceNames() {
-    return {
-      'leveling': 'Leveling Service',
-      'powerleveling': 'Power Leveling',
-      'powerleveling_paragon': 'Paragon Power Leveling',
-      'variable_leveling': 'Variable Leveling',
-      'builds_starter': 'Starter Build',
-      'builds_ancestral': 'Ancestral Build',
-      'builds_mythic': 'Mythic Build',
-      'builds_tormented': 'Tormented Build',
-      'd4_starter_pack': 'Starter Pack (D4)',
-      'd4_endgame_pack': 'Endgame Pack (D4)',
-      'tbc_starter_pack': 'TBC Starter Pack - Silver',
-      'tbc_endgame_pack': 'TBC End Game Pack - Platinum',
-      'custom_build': 'Custom Build Service'
-    };
+  if ((serviceType === 'powerleveling' || serviceType === 'leveling') && game === 'Dune Awakening') {
+    const result = calculateDuneLevelingPrice(currentLevel, desiredLevel);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
   }
 
-  _initModifierNames() {
-    return {
-      'priority': 'Priority Service',
-      'streaming': 'Live Streaming',
-      'duo_queue': 'Duo Service',
-      'offpeak': 'Off-Peak Hours',
-      'specific_build': 'Specific Build',
-      'hardcore': 'Hardcore Mode'
-    };
+  if ((serviceType === 'powerleveling' || serviceType === 'leveling') && game === 'Diablo 4') {
+    const result = calculatePowerlevelingPriceD4(currentLevel, desiredLevel);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
   }
 
-  _initQuantityUnits() {
-    return {
-      'wins': 'wins',
-      'placement': 'matches',
-      'arena': 'matches',
-      'boss_killing': 'bosses',
-      'currency_farming': 'units',
-      'item_farming': 'items',
-      'greater_rift': 'rifts',
-      'dungeon_clearing': 'dungeons',
-      'bounty_services': 'contracts',
-      'monolith_farming': 'runs',
-      'coaching': 'hours'
-    };
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 4') {
+    const result = calculateParagonPriceD4(currentLevel, desiredLevel);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
   }
-}
 
-const pricingCalculator = new PricingCalculator();
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 3') {
+    const result = calculateParagonPriceD3(currentLevel, desiredLevel);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
+  }
+
+  if (serviceType === 'paragon_leveling' && game === 'Diablo Immortal') {
+    const result = calculateParagonPriceImmortal(currentLevel, desiredLevel);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
+  }
+
+  if (serviceType.startsWith('poe2_leveling_')) {
+    return calculatePoE2LevelingPrice(serviceType).totalPrice;
+  }
+
+  if (isLevelingService(serviceType)) {
+    const result = calculateSimpleLevelingPrice(game, serviceType, currentLevel, desiredLevel, basePrice);
+    let total = result.totalPrice;
+    if (options.buildAddon && options.buildPrice) total += Number(options.buildPrice) || 0;
+    return total;
+  }
+
+  if (supportsQuantity(serviceType) && serviceDetails.quantity) {
+    const unitPrice = basePrice || BASE_PRICES[serviceType] || 35;
+    return unitPrice * Number(serviceDetails.quantity);
+  }
+
+  return basePrice || BASE_PRICES[serviceType] || 35;
+};
+
+const getPriceBreakdown = (serviceType, serviceDetails, game, options = {}) => {
+  const currentLevel = Number(serviceDetails.currentLevel) || 1;
+  const desiredLevel = Number(serviceDetails.desiredLevel) || 10;
+  const basePrice = Number(serviceDetails.basePrice) || 0;
+
+  // D4 Boss Killing Breakdown
+  if (serviceType === 'boss_killing' && game === 'Diablo 4') {
+    const selectedBoss = options.selectedBoss || 'andariel';
+    const bossConfig = options.bossConfig || {};
+    const bossName = bossConfig.label || formatBossName(selectedBoss);
+    const runs = Number(serviceDetails.quantity) || 50;
+    const bossKey = `boss_${selectedBoss}`;
+    const basePricePerRun = BASE_PRICES[bossKey] || 1.49;
+    
+    let priceMultiplier = 1.0;
+    let discountText = '';
+    let discountPercent = 0;
+    
+    if (runs <= 25) {
+      priceMultiplier = 1.00;
+      discountText = '';
+      discountPercent = 0;
+    } else if (runs <= 50) {
+      priceMultiplier = 0.95;
+      discountText = ' (5% bulk discount)';
+      discountPercent = 5;
+    } else if (runs <= 100) {
+      priceMultiplier = 0.90;
+      discountText = ' (10% bulk discount)';
+      discountPercent = 10;
+    } else {
+      priceMultiplier = 0.85;
+      discountText = ' (15% bulk discount)';
+      discountPercent = 15;
+    }
+    
+    const adjustedPricePerRun = basePricePerRun * priceMultiplier;
+    const runsTotal = adjustedPricePerRun * runs;
+    
+    const breakdown = [
+      { 
+        item: `${bossName} × ${runs} runs${discountText}`, 
+        amount: runsTotal,
+        detail: `$${adjustedPricePerRun.toFixed(2)} per run (was $${basePricePerRun.toFixed(2)})`
+      }
+    ];
+    
+    if (options.includeMaterials) {
+      const materialName = bossConfig.materialName || 'Summoning Materials';
+      const matPrice = bossConfig.materialPrice || 0.50;
+      const matSets = Number(options.materialSets) || runs;
+      const matTotal = matPrice * matSets;
+      breakdown.push({
+        item: `${materialName} (${matSets} sets)`,
+        amount: matTotal,
+        detail: `$${matPrice.toFixed(2)} per set`
+      });
+    }
+    
+    if (options.mode === 'piloted') {
+      breakdown.push({ item: 'Mode: Piloted (Account Sharing)', amount: 0 });
+    } else {
+      breakdown.push({ item: 'Mode: Self-Play (You Play)', amount: 0 });
+    }
+    
+    const grandTotal = breakdown.reduce((sum, item) => sum + item.amount, 0);
+    breakdown.push({ item: 'TOTAL', amount: grandTotal, isTotal: true });
+    
+    return breakdown;
+  }
+
+  if ((serviceType === 'powerleveling' || serviceType === 'leveling') && game === 'Dune Awakening') {
+    const result = calculateDuneLevelingPrice(currentLevel, desiredLevel);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Class Unlock'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildAddon ? (Number(options.buildPrice) || 0) : 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if ((serviceType === 'powerleveling' || serviceType === 'leveling') && game === 'Diablo 4') {
+    const result = calculatePowerlevelingPriceD4(currentLevel, desiredLevel);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Starter Build'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildPrice || 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 4') {
+    const result = calculateParagonPriceD4(currentLevel, desiredLevel);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Build'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildPrice || 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 3') {
+    const result = calculateParagonPriceD3(currentLevel, desiredLevel);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Build'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildPrice || 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if (serviceType === 'paragon_leveling' && game === 'Diablo Immortal') {
+    const result = calculateParagonPriceImmortal(currentLevel, desiredLevel);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Build'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildPrice || 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if (serviceType.startsWith('poe2_leveling_')) {
+    const result = calculatePoE2LevelingPrice(serviceType);
+    return [...result.breakdown, { item: 'TOTAL', amount: result.totalPrice, isTotal: true }];
+  }
+
+  if (isLevelingService(serviceType)) {
+    const result = calculateSimpleLevelingPrice(game, serviceType, currentLevel, desiredLevel, basePrice);
+    const breakdown = [...result.breakdown];
+    if (options.buildAddon && options.buildPrice) {
+      breakdown.push({ item: `Add-on: ${options.buildName || 'Build'}`, amount: Number(options.buildPrice) || 0 });
+    }
+    const total = result.totalPrice + (options.buildPrice || 0);
+    breakdown.push({ item: 'TOTAL', amount: total, isTotal: true });
+    return breakdown;
+  }
+
+  if (supportsQuantity(serviceType) && serviceDetails.quantity) {
+    const unitPrice = basePrice || BASE_PRICES[serviceType] || 35;
+    const total = unitPrice * Number(serviceDetails.quantity);
+    return [
+      { item: `${formatServiceName(serviceType)} × ${serviceDetails.quantity}`, amount: total },
+      { item: 'TOTAL', amount: total, isTotal: true }
+    ];
+  }
+
+  const fixedPrice = basePrice || BASE_PRICES[serviceType] || 35;
+  return [
+    { item: formatServiceName(serviceType), amount: fixedPrice },
+    { item: 'TOTAL', amount: fixedPrice, isTotal: true }
+  ];
+};
+
+const getPriceRanges = (game, serviceType) => {
+  if (game === 'Diablo 4' && (serviceType === 'powerleveling' || serviceType === 'leveling')) {
+    return [{ label: 'Level 1-60', from: 1, to: 60, price: 10.20 }];
+  }
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 4') {
+    return [
+      { label: '1-100 Paragon', from: 1, to: 100, price: 10 },
+      { label: '1-200 Paragon', from: 1, to: 200, price: 60 },
+      { label: '1-300 Paragon', from: 1, to: 300, price: 320 }
+    ];
+  }
+  if (serviceType === 'paragon_leveling' && game === 'Diablo 3') {
+    return [
+      { label: '1-1000 Paragon', from: 1, to: 1000, price: 50 },
+      { label: '1-5000 Paragon', from: 1, to: 5000, price: 170 }
+    ];
+  }
+  if (game === 'Path of Exile 2' && serviceType.startsWith('poe2_leveling')) {
+    return [
+      { label: 'Level 1-40', from: 1, to: 40, price: 25 },
+      { label: 'Level 1-70', from: 1, to: 70, price: 55 },
+      { label: 'Level 1-90', from: 1, to: 90, price: 95 }
+    ];
+  }
+  if (game === 'Dune Awakening' && (serviceType === 'powerleveling' || serviceType === 'leveling')) {
+    return [
+      { label: 'Level 1-100', from: 1, to: 100, price: 120 },
+      { label: 'Level 1-150', from: 1, to: 150, price: 210 },
+      { label: 'Level 1-200', from: 1, to: 200, price: 360 }
+    ];
+  }
+  if (game === 'Diablo 3' && (serviceType === 'powerleveling' || serviceType === 'leveling')) {
+    return [{ label: 'Level 1-70', from: 1, to: 70, price: 90 }];
+  }
+  if (game === 'World of Warcraft Classic' && (serviceType === 'powerleveling' || serviceType === 'leveling')) {
+    return [
+      { label: 'Level 1-60', from: 1, to: 60, price: 280 },
+      { label: 'Level 1-85', from: 1, to: 85, price: 420 }
+    ];
+  }
+  return [];
+};
+
+const pricingCalculator = {
+  calculatePrice,
+  getPriceBreakdown,
+  getPriceRanges,
+  getMaxLevel,
+  getPricePerLevel,
+  isLevelingService,
+  supportsQuantity,
+  formatServiceName,
+  BASE_PRICES,
+  PARAGON_TIERS_D4,
+  PARAGON_TIERS_D3,
+  DUNE_LEVELING_TIERS
+};
+
 export default pricingCalculator;

@@ -1,130 +1,227 @@
-// components/admin/StatsCards.jsx - VERSIÓN MEJORADA CON PROFIT
-import React from 'react';
+// frontend/src/components/admin/StatsCards.jsx
+// VERSIÓN CORREGIDA - SIN ERRORES
 
-const StatsCards = ({ stats }) => {
-  // Calcular métricas financieras
-  const netProfit = stats.netProfit || (stats.totalRevenue * 0.7);
-  const profitMargin = stats.profitMargin || (stats.totalRevenue > 0 ? (netProfit / stats.totalRevenue) * 100 : 0);
-  const completionRate = stats.totalOrders > 0 ? Math.round((stats.completedOrders / stats.totalOrders) * 100) : 0;
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import axios from '../../utils/axiosConfig';
+import { useSocket } from '../../context/SocketContext';
+import {
+  FaShoppingCart, FaDollarSign, FaCheckCircle, FaClock,
+  FaTicketAlt, FaGamepad, FaChartLine, FaCoins, FaSpinner
+} from 'react-icons/fa';
 
-  const cards = [
-    {
-      title: 'Ingresos Totales',
-      value: `$${(stats.totalRevenue || 0).toLocaleString()}`,
-      icon: '💰',
-      color: 'bg-gradient-to-r from-green-500 to-emerald-500',
-      description: 'Ingresos brutos generados',
-      trend: '+12%',
-      format: 'currency'
-    },
-    {
-      title: 'Profit Neto',
-      value: `$${netProfit.toFixed(0)}`,
-      icon: '💹',
-      color: 'bg-gradient-to-r from-emerald-500 to-teal-500',
-      description: `Margen: ${profitMargin.toFixed(1)}%`,
-      trend: '+8%',
-      format: 'currency'
-    },
+const StatsCards = () => {
+  const { socket, isConnected } = useSocket();
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalOrders: 0,
+    pendingOrders: 0,
+    completedOrders: 0,
+    totalRevenue: 0,
+    netProfit: 0,
+    profitMargin: 0,
+    averageOrderValue: 0,
+    openTickets: 0,
+    activeServices: 0
+  });
+
+  // ✅ FUNCIÓN DE FORMATO ANTES DE SER USADA
+  const formatCurrency = (value) => {
+    return new Intl.NumberFormat('es-ES', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(value);
+  };
+
+  const fetchRealStats = async () => {
+    try {
+      setLoading(true);
+      
+      const statsResponse = await axios.get('/admin/stats');
+      
+      if (statsResponse.data.success) {
+        const data = statsResponse.data;
+        setStats({
+          totalOrders: data.totalOrders || 0,
+          pendingOrders: data.pendingOrders || 0,
+          completedOrders: data.completedOrders || 0,
+          totalRevenue: data.totalRevenue || 0,
+          netProfit: data.netProfit || 0,
+          profitMargin: data.profitMargin || 0,
+          averageOrderValue: data.averageOrderValue || 0,
+          openTickets: data.openTickets || 0,
+          activeServices: 0
+        });
+      }
+
+      const servicesResponse = await axios.get('/boosts?available=true&limit=1000');
+      setStats(prev => ({
+        ...prev,
+        activeServices: servicesResponse.data.length || 0
+      }));
+
+    } catch (error) {
+      console.error('❌ Error fetching real stats:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRealStats();
+  }, []);
+
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const handleRefresh = () => fetchRealStats();
+    
+    socket.on('order_created', handleRefresh);
+    socket.on('order_updated', handleRefresh);
+    socket.on('stats_updated', handleRefresh);
+    socket.on('payment_received', handleRefresh);
+
+    return () => {
+      socket.off('order_created', handleRefresh);
+      socket.off('order_updated', handleRefresh);
+      socket.off('stats_updated', handleRefresh);
+      socket.off('payment_received', handleRefresh);
+    };
+  }, [socket, isConnected]);
+
+  const mainStats = [
     {
       title: 'Órdenes Totales',
-      value: (stats.totalOrders || 0).toLocaleString(),
-      icon: '📦',
-      color: 'bg-gradient-to-r from-blue-500 to-cyan-500',
-      description: `${stats.completedOrders || 0} completadas`,
-      trend: '+5%',
-      format: 'number'
+      value: stats.totalOrders,
+      icon: FaShoppingCart,
+      color: 'from-blue-500 to-cyan-500',
+      bgColor: 'bg-blue-50',
+      link: '/admin/orders'
     },
     {
-      title: 'Órdenes Pendientes',
-      value: (stats.pendingOrders || 0).toLocaleString(),
-      icon: '⏳',
-      color: 'bg-gradient-to-r from-amber-500 to-orange-500',
-      description: 'Necesitan atención',
-      trend: '-2%',
-      format: 'number'
+      title: 'Ingresos Totales',
+      value: formatCurrency(stats.totalRevenue),
+      icon: FaDollarSign,
+      color: 'from-green-500 to-emerald-500',
+      bgColor: 'bg-green-50',
+      link: '/admin/orders?status=completed'
     },
     {
-      title: 'Usuarios Totales',
-      value: (stats.totalUsers || 0).toLocaleString(),
-      icon: '👥',
-      color: 'bg-gradient-to-r from-purple-500 to-indigo-500',
-      description: 'Clientes registrados',
-      trend: '+15%',
-      format: 'number'
+      title: 'Beneficio Neto',
+      value: formatCurrency(stats.netProfit),
+      icon: FaCoins,
+      color: 'from-amber-500 to-orange-500',
+      bgColor: 'bg-amber-50',
+      link: '/admin/finances'
     },
     {
-      title: 'Tasa de Completación',
-      value: `${completionRate}%`,
-      icon: '✅',
-      color: 'bg-gradient-to-r from-teal-500 to-green-500',
-      description: 'Éxito en órdenes',
-      trend: '+2%',
-      format: 'percentage'
+      title: 'Valor Promedio',
+      value: formatCurrency(stats.averageOrderValue),
+      icon: FaChartLine,
+      color: 'from-purple-500 to-pink-500',
+      bgColor: 'bg-purple-50',
+      link: '/admin/orders'
     }
   ];
 
-  const getTrendColor = (trend) => {
-    if (trend.startsWith('+')) return 'text-green-600 bg-green-100';
-    if (trend.startsWith('-')) return 'text-red-600 bg-red-100';
-    return 'text-gray-600 bg-gray-100';
-  };
+  const secondaryStats = [
+    {
+      title: 'Pendientes',
+      value: stats.pendingOrders,
+      icon: FaClock,
+      color: 'text-yellow-600',
+      bgColor: 'bg-yellow-50',
+      link: '/admin/orders?status=pending,awaiting_payment_confirmation'
+    },
+    {
+      title: 'Completadas',
+      value: stats.completedOrders,
+      icon: FaCheckCircle,
+      color: 'text-green-600',
+      bgColor: 'bg-green-50',
+      link: '/admin/orders?status=completed'
+    },
+    {
+      title: 'Tickets Abiertos',
+      value: stats.openTickets,
+      icon: FaTicketAlt,
+      color: 'text-red-600',
+      bgColor: 'bg-red-50',
+      link: '/admin/tickets'
+    },
+    {
+      title: 'Servicios Activos',
+      value: stats.activeServices,
+      icon: FaGamepad,
+      color: 'text-indigo-600',
+      bgColor: 'bg-indigo-50',
+      link: '/admin/services'
+    }
+  ];
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {[1, 2, 3, 4].map(i => (
+          <div key={i} className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <div className="animate-pulse flex items-center justify-between">
+              <div className="w-12 h-12 bg-gray-200 rounded-xl"></div>
+              <div className="h-4 bg-gray-200 rounded w-16"></div>
+            </div>
+            <div className="mt-4 h-4 bg-gray-200 rounded w-24"></div>
+            <div className="mt-2 h-8 bg-gray-200 rounded w-32"></div>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
-      {cards.map((card, index) => (
-        <div 
-          key={index} 
-          className="bg-white rounded-xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className={`p-3 rounded-xl ${card.color} shadow-lg group-hover:scale-110 transition-transform duration-300`}>
-              <span className="text-2xl text-white">{card.icon}</span>
-            </div>
-            <span className={`text-xs font-semibold px-2 py-1 rounded-full ${getTrendColor(card.trend)}`}>
-              {card.trend}
-            </span>
-          </div>
-          
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-600 uppercase tracking-wide">
-              {card.title}
-            </p>
-            <p className="text-2xl font-bold text-gray-900">
-              {card.value}
-            </p>
-            <p className="text-xs text-gray-500">
-              {card.description}
-            </p>
-          </div>
-
-          {/* Progress bar for completion rate */}
-          {card.format === 'percentage' && (
-            <div className="mt-4">
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div 
-                  className="bg-gradient-to-r from-teal-500 to-green-500 h-2 rounded-full transition-all duration-1000 ease-out"
-                  style={{ width: `${completionRate}%` }}
-                ></div>
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {mainStats.map((stat, index) => {
+          const Icon = stat.icon;
+          return (
+            <Link
+              key={index}
+              to={stat.link}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg hover:border-blue-300 transition-all group"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className={`w-12 h-12 ${stat.bgColor} rounded-xl flex items-center justify-center`}>
+                  <Icon className={`text-xl bg-gradient-to-r ${stat.color} bg-clip-text text-transparent`} />
+                </div>
               </div>
-            </div>
-          )}
+              <p className="text-sm text-gray-500 mb-1">{stat.title}</p>
+              <p className="text-3xl font-bold text-gray-800">{stat.value}</p>
+            </Link>
+          );
+        })}
+      </div>
 
-          {/* Mini chart for financial metrics */}
-          {(card.format === 'currency' && card.title.includes('Profit')) && (
-            <div className="mt-3 flex items-center space-x-1">
-              {[30, 45, 60, 75, 90, 85, 70].map((height, i) => (
-                <div
-                  key={i}
-                  className="w-1 bg-gradient-to-t from-emerald-400 to-emerald-600 rounded-t"
-                  style={{ height: `${height}%` }}
-                ></div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {secondaryStats.map((stat, index) => {
+          const Icon = stat.icon;
+          return (
+            <Link
+              key={index}
+              to={stat.link}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 hover:shadow-md hover:border-blue-300 transition-all group"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <div className={`w-8 h-8 ${stat.bgColor} rounded-lg flex items-center justify-center`}>
+                  <Icon className={stat.color} />
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">{stat.title}</p>
+              <p className="text-xl font-bold text-gray-800">{stat.value}</p>
+            </Link>
+          );
+        })}
+      </div>
+    </>
   );
 };
 

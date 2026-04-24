@@ -1,6 +1,7 @@
 // backend/server.js - VERSIÓN FINAL PARA PRODUCCIÓN
 // ✅ Sitemap integrado
 // ✅ Rutas SEO integradas
+// ✅ Soporte multilingüe (es, en, pt, ru, de, fr, nl)
 // ✅ Listo para desplegar
 
 import express from 'express';
@@ -56,13 +57,19 @@ const isProduction = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
+// ================= IDIOMAS SOPORTADOS =================
+const SUPPORTED_LANGUAGES = ['es', 'en', 'pt', 'ru', 'de', 'fr', 'nl'];
+const DEFAULT_LANGUAGE = 'en';
+
 // ================= LISTA DE ORÍGENES PERMITIDOS =================
 const allowedOrigins = isProduction 
   ? [
       'https://gonboost.com',
       'https://www.gonboost.com',
       'https://staging.gonboost.com',
-      'https://admin.gonboost.com'
+      'https://admin.gonboost.com',
+      'https://gonboost.onrender.com',
+      'https://gonboost-api.onrender.com'
     ]
   : [
       'http://localhost:3000',
@@ -349,7 +356,8 @@ app.get('/health', (req, res) => {
         mode: PAYPAL_MODE,
         isLive: IS_PRODUCTION_MODE
       },
-      frontend: FRONTEND_URL
+      frontend: FRONTEND_URL,
+      languages: SUPPORTED_LANGUAGES
     }
   });
 });
@@ -395,6 +403,27 @@ app.get('/robots.txt', (req, res) => {
 Allow: /
 Allow: /services
 Allow: /service/*
+Allow: /es/
+Allow: /es/services
+Allow: /es/service/*
+Allow: /en/
+Allow: /en/services
+Allow: /en/service/*
+Allow: /pt/
+Allow: /pt/services
+Allow: /pt/service/*
+Allow: /ru/
+Allow: /ru/services
+Allow: /ru/service/*
+Allow: /de/
+Allow: /de/services
+Allow: /de/service/*
+Allow: /fr/
+Allow: /fr/services
+Allow: /fr/service/*
+Allow: /nl/
+Allow: /nl/services
+Allow: /nl/service/*
 Disallow: /admin
 Disallow: /order/
 Disallow: /checkout/
@@ -406,51 +435,30 @@ User-agent: Googlebot
 Allow: /
 Allow: /services
 Allow: /service/*
+Allow: /es/
+Allow: /pt/
+Allow: /ru/
+Allow: /de/
+Allow: /fr/
+Allow: /nl/
 Sitemap: ${baseUrl}/sitemap.xml
 
 User-agent: Bingbot
 Allow: /
 Allow: /services
 Allow: /service/*
+Allow: /es/
+Allow: /pt/
+Allow: /ru/
+Allow: /de/
+Allow: /fr/
+Allow: /nl/
 Sitemap: ${baseUrl}/sitemap.xml
 `;
   res.header('Content-Type', 'text/plain');
   res.send(robotsTxt);
 });
 
-// ================= SERVIR FRONTEND EN PRODUCCIÓN =================
-if (isProduction) {
-  const frontendPath = path.join(__dirname, '../frontend/dist');
-  
-  try {
-    fs.accessSync(frontendPath);
-    console.log('📁 Frontend build found at:', frontendPath);
-    
-    app.use(express.static(frontendPath, {
-      maxAge: '1y',
-      etag: true,
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-        } else if (filePath.match(/\.(js|css|woff2?|ttf|eot)$/)) {
-          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        }
-      }
-    }));
-    
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io') || req.path === '/sitemap.xml' || req.path === '/robots.txt') {
-        return next();
-      }
-      res.sendFile(path.join(frontendPath, 'index.html'));
-    });
-    
-    console.log('🌐 Serving static frontend with SPA fallback');
-    
-  } catch (error) {
-    console.log('ℹ️ API-only mode: Frontend build not found');
-  }
-}
 
 // ================= MANEJO DE ERRORES =================
 app.use((req, res) => {
@@ -491,6 +499,7 @@ const startServer = async () => {
 ║  PayPal:    ${modeEmoji} ${modeText.padEnd(19)} ║
 ║  Sitemap:   ✅ /sitemap.xml                ║
 ║  SEO APIs:  ✅ /api/seo/*                  ║
+║  Languages: es,en,pt,ru,de,fr,nl          ║
 ║  Frontend:  ${FRONTEND_URL.padEnd(20)} ║
 ╚══════════════════════════════════════════╝
       `);

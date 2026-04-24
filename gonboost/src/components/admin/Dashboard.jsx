@@ -1,730 +1,686 @@
-// src/components/admin/Dashboard.jsx - VERSIÓN DEFINITIVA SIN ERRORES
+// frontend/src/components/admin/Dashboard.jsx
+// VERSIÓN CON SECCIÓN "A PAGAR" Y MODAL DE BOOSTERS
+
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import axios from '../../utils/axiosConfig';
-import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
+import { toast } from 'react-toastify';
+import {
+  FaUsers, FaShoppingCart, FaDollarSign, FaCheckCircle,
+  FaClock, FaTicketAlt, FaStar, FaChartLine, FaGamepad,
+  FaSpinner, FaSync, FaComment, FaMoneyBillWave, FaUserPlus,
+  FaUser, FaCalendar, FaExternalLinkAlt, FaCoins, FaSave, FaTimes
+} from 'react-icons/fa';
 
 const Dashboard = () => {
-  const { user } = useAuth();
-  const { socket, isConnected, subscribeDashboard, unsubscribeDashboard } = useSocket();
-  
-  const [dashboardData, setDashboardData] = useState({
-    stats: {
-      totalOrders: 0,
-      pendingOrders: 0,
-      completedOrders: 0,
-      totalUsers: 0,
-      totalRevenue: 0,
-      netProfit: 0,
-      profitMargin: 0,
-      averageOrderValue: 0,
-      activeBoosters: 0,
-      openTickets: 0
-    },
-    recentOrders: [],
-    orderNotes: [],
-    activity: [],
-    loading: true,
-    lastUpdate: null,
-    errors: {}
+  const { socket, isConnected } = useSocket();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [showPayoutModal, setShowPayoutModal] = useState(false);
+  const [completedOrders, setCompletedOrders] = useState([]);
+  const [updatingBooster, setUpdatingBooster] = useState(null);
+  const [boosterNotes, setBoosterNotes] = useState({});
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalOrders: 0,
+    totalRevenue: 0,
+    toPay: 0, // 50% de los ingresos
+    averageOrderValue: 0,
+    pendingOrders: 0,
+    completedOrders: 0,
+    openTickets: 0,
+    activeServices: 0,
+    paidOrders: 0,
+    inProgressOrders: 0
   });
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [recentNotes, setRecentNotes] = useState([]);
+  const [error, setError] = useState(null);
 
-  // ✅ Función para cargar datos INDEPENDIENTEMENTE (cada endpoint por separado)
-  const fetchDashboardData = useCallback(async () => {
-    console.log('🔄 Iniciando carga de datos del dashboard...');
-    setDashboardData(prev => ({ 
-      ...prev, 
-      loading: true,
-      errors: {}
-    }));
-
-    const startTime = Date.now();
-    
-    // ✅ 1. CARGAR STATS (endpoint principal)
-    let statsData = {};
-    try {
-      console.log('📊 Cargando estadísticas...');
-      const statsRes = await axios.get('/admin/stats');
-      statsData = statsRes.data;
-      console.log('✅ Estadísticas cargadas:', statsData);
-    } catch (statsError) {
-      console.warn('⚠️ No se pudieron cargar estadísticas, usando valores por defecto');
-      statsData = getDefaultStats();
-      setDashboardData(prev => ({
-        ...prev,
-        errors: { ...prev.errors, stats: 'No se pudieron cargar estadísticas' }
-      }));
-    }
-
-    // ✅ 2. CARGAR ÓRDENES (puede fallar - manejamos el error)
-    let ordersData = [];
-    try {
-      console.log('📦 Cargando órdenes recientes...');
-      const ordersRes = await axios.get('/admin/orders?limit=10');
-      ordersData = ordersRes.data.orders || [];
-      console.log(`✅ ${ordersData.length} órdenes cargadas`);
-    } catch (ordersError) {
-      console.warn('⚠️ No se pudieron cargar órdenes, usando datos de ejemplo');
-      ordersData = getSampleOrders();
-      setDashboardData(prev => ({
-        ...prev,
-        errors: { ...prev.errors, orders: 'Usando datos de ejemplo' }
-      }));
-    }
-
-    // ✅ 3. CARGAR NOTAS (opcional - puede fallar silenciosamente)
-    let notesData = [];
-    try {
-      const notesRes = await axios.get('/admin/order-notes?limit=15');
-      notesData = notesRes.data.notes || [];
-      console.log(`✅ ${notesData.length} notas cargadas`);
-    } catch (notesError) {
-      console.log('ℹ️ No se pudieron cargar notas, continuando sin ellas');
-      // No es crítico, no marcamos como error
-    }
-
-    // ✅ 4. CARGAR ACTIVIDAD (opcional)
-    let activityData = [];
-    try {
-      const activityRes = await axios.get('/admin/recent-activity?limit=10');
-      activityData = activityRes.data.activity || [];
-      console.log(`✅ ${activityData.length} actividades cargadas`);
-    } catch (activityError) {
-      console.log('ℹ️ No se pudo cargar actividad, generando desde órdenes');
-      activityData = generateActivityFromOrders(ordersData);
-    }
-
-    // ✅ Actualizar estado con TODOS los datos cargados
-    setDashboardData({
-      stats: statsData,
-      recentOrders: ordersData,
-      orderNotes: notesData,
-      activity: activityData,
-      loading: false,
-      lastUpdate: new Date(),
-      errors: {}
-    });
-
-    const loadTime = Date.now() - startTime;
-    console.log(`🏁 Dashboard cargado en ${loadTime}ms`);
-  }, []);
-
-  // ✅ Socket listeners simplificados
-  useEffect(() => {
-    if (!socket) {
-      console.log('📡 Socket no disponible, usando polling');
-      return;
-    }
-
-    console.log('🔌 Conectando socket para dashboard...');
-
-    const handleDashboardRefresh = () => {
-      console.log('🔄 Socket: Refrescar dashboard');
-      fetchDashboardData();
-    };
-
-    const handleOrderUpdate = (data) => {
-      console.log('📦 Socket: Orden actualizada', data);
-      // Actualizar orden específica en el estado
-      setDashboardData(prev => ({
-        ...prev,
-        recentOrders: prev.recentOrders.map(order => 
-          order._id === data.orderId 
-            ? { ...order, status: data.newStatus }
-            : order
-        ),
-        lastUpdate: new Date()
-      }));
-    };
-
-    // Suscribirse a eventos
-    socket.on('dashboard_refresh', handleDashboardRefresh);
-    socket.on('order_updated', handleOrderUpdate);
-    socket.on('order_created', handleDashboardRefresh);
-
-    // Unirse a sala de dashboard
-    socket.emit('subscribe_dashboard');
-
-    return () => {
-      console.log('🧹 Limpiando listeners de socket');
-      socket.off('dashboard_refresh', handleDashboardRefresh);
-      socket.off('order_updated', handleOrderUpdate);
-      socket.off('order_created', handleDashboardRefresh);
-    };
-  }, [socket, fetchDashboardData]);
-
-  // ✅ Carga inicial
-  useEffect(() => {
-    fetchDashboardData();
-    
-    // Polling cada 30 segundos si no hay socket
-    const interval = setInterval(fetchDashboardData, isConnected ? 60000 : 30000);
-    return () => clearInterval(interval);
-  }, [fetchDashboardData, isConnected]);
-
-  // ✅ Funciones auxiliares de UI
-  const getStatusBadge = (status) => {
-    const statusConfig = {
-      pending: { 
-        color: 'bg-yellow-100 text-yellow-800 border border-yellow-200', 
-        label: 'Pendiente',
-        icon: '⏳'
-      },
-      in_progress: { 
-        color: 'bg-blue-100 text-blue-800 border border-blue-200', 
-        label: 'En Progreso',
-        icon: '🔄'
-      },
-      completed: { 
-        color: 'bg-green-100 text-green-800 border border-green-200', 
-        label: 'Completado',
-        icon: '✅'
-      },
-      cancelled: { 
-        color: 'bg-red-100 text-red-800 border border-red-200', 
-        label: 'Cancelado',
-        icon: '❌'
-      }
-    };
-    
-    const config = statusConfig[status] || statusConfig.pending;
-    return (
-      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${config.color}`}>
-        <span className="mr-1">{config.icon}</span>
-        {config.label}
-      </span>
-    );
+  // Funciones auxiliares
+  const formatCurrency = (value) => {
+    return new Intl.NumberFormat('es-ES', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(value);
   };
 
-  if (dashboardData.loading) {
-    return <LoadingSpinner />;
-  }
+  const formatDate = (date) => {
+    if (!date) return '';
+    const d = new Date(date);
+    const now = new Date();
+    const diffMs = now - d;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
 
-  const { stats, recentOrders, orderNotes, activity, lastUpdate, errors } = dashboardData;
+    if (diffMins < 60) return `Hace ${diffMins} min`;
+    if (diffHours < 24) return `Hace ${diffHours} h`;
+    if (diffDays < 7) return `Hace ${diffDays} d`;
+    
+    return d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+  };
 
-  return (
-    <div className="space-y-6">
-      {/* Banner de Estado */}
-      <StatusBanner 
-        isConnected={isConnected} 
-        lastUpdate={lastUpdate}
-        errors={errors}
-        onRefresh={fetchDashboardData}
-      />
+  // Cargar estadísticas
+  const fetchStats = useCallback(async () => {
+    try {
+      const statsResponse = await axios.get('/admin/stats');
+      
+      if (statsResponse.data.success) {
+        const data = statsResponse.data;
+        setStats({
+          totalUsers: data.totalUsers || 0,
+          totalOrders: data.totalOrders || 0,
+          totalRevenue: data.totalRevenue || 0,
+          toPay: (data.totalRevenue || 0) * 0.5, // 50% para pagar a boosters
+          averageOrderValue: data.averageOrderValue || 0,
+          pendingOrders: data.pendingOrders || 0,
+          completedOrders: data.completedOrders || 0,
+          openTickets: data.openTickets || 0,
+          paidOrders: data.paidOrders || 0,
+          inProgressOrders: data.inProgressOrders || 0,
+          activeServices: 0
+        });
+      }
 
-      {/* Sección de Bienvenida */}
-      <WelcomeSection user={user} stats={stats} />
+      const servicesResponse = await axios.get('/boosts?available=true&limit=1000');
+      setStats(prev => ({
+        ...prev,
+        activeServices: servicesResponse.data.length || 0
+      }));
 
-      {/* Tarjetas de Estadísticas */}
-      <StatsCards stats={stats} />
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+      setError('Error loading dashboard data');
+    }
+  }, []);
 
-      {/* Sección Principal: Órdenes y Actividad */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <RecentOrdersSection 
-          orders={recentOrders}
-          getStatusBadge={getStatusBadge}
-          onRefresh={fetchDashboardData}
-          hasError={!!errors.orders}
-        />
-        
-        <RecentActivitySection 
-          activity={activity} 
-          onRefresh={fetchDashboardData}
-        />
-      </div>
+  // Cargar órdenes completadas para el modal de pagos
+  const fetchCompletedOrdersForPayout = useCallback(async () => {
+    try {
+      const response = await axios.get('/admin/orders?status=completed&limit=100');
+      const orders = response.data.orders || [];
+      
+      // Calcular 50% de cada orden y obtener el booster asignado
+      const ordersWithPayout = orders.map(order => ({
+        ...order,
+        boosterAmount: (order.totalPrice || 0) * 0.5,
+        boosterName: order.boosterAssigned || order.boosterNotes || ''
+      }));
+      
+      setCompletedOrders(ordersWithPayout);
+      
+      // Inicializar notas de booster
+      const notes = {};
+      ordersWithPayout.forEach(order => {
+        notes[order._id] = order.boosterName || '';
+      });
+      setBoosterNotes(notes);
+      
+    } catch (error) {
+      console.error('Error fetching completed orders:', error);
+    }
+  }, []);
 
-      {/* Notas de Órdenes */}
-      {orderNotes.length > 0 && (
-        <OrderNotesSection notes={orderNotes} />
-      )}
+  // Guardar asignación de booster para una orden
+  const saveBoosterAssignment = async (orderId, boosterName) => {
+    try {
+      setUpdatingBooster(orderId);
+      
+      await axios.put(`/admin/orders/${orderId}/booster-note`, {
+        boosterName: boosterName,
+        note: `Booster asignado: ${boosterName}`
+      });
+      
+      // Actualizar localmente
+      setCompletedOrders(prev => 
+        prev.map(order => 
+          order._id === orderId 
+            ? { ...order, boosterName: boosterName, boosterAssigned: boosterName }
+            : order
+        )
+      );
+      
+      toast.success(`Booster "${boosterName}" asignado correctamente`);
+      
+      // Recargar actividad reciente
+      fetchRecentActivity();
+      
+    } catch (error) {
+      console.error('Error saving booster assignment:', error);
+      toast.error('Error al guardar la asignación');
+    } finally {
+      setUpdatingBooster(null);
+    }
+  };
 
-      {/* Resumen Rápido */}
-      <QuickStats stats={stats} />
-    </div>
-  );
-};
+  // Abrir modal y cargar órdenes
+  const handleOpenPayoutModal = async () => {
+    setShowPayoutModal(true);
+    await fetchCompletedOrdersForPayout();
+  };
 
-// ================= COMPONENTES AUXILIARES =================
+  // Cargar actividad reciente
+  const fetchRecentActivity = useCallback(async () => {
+    try {
+      const response = await axios.get('/admin/recent-activity?limit=10');
+      if (response.data.success && response.data.activity.length > 0) {
+        setRecentActivity(response.data.activity);
+      } else {
+        setRecentActivity([]);
+      }
+    } catch (error) {
+      console.error('Error fetching recent activity:', error);
+      setRecentActivity([]);
+    }
+  }, []);
 
-const LoadingSpinner = () => (
-  <div className="flex justify-center items-center h-96">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-500 mx-auto mb-4"></div>
-      <p className="text-gray-600 text-lg font-medium">Cargando Dashboard</p>
-      <p className="text-gray-400 text-sm mt-2">Obteniendo datos en tiempo real...</p>
-    </div>
-  </div>
-);
+  // Cargar notas recientes
+  const fetchRecentNotes = useCallback(async () => {
+    try {
+      const response = await axios.get('/admin/order-notes?limit=5');
+      if (response.data.success && response.data.notes.length > 0) {
+        setRecentNotes(response.data.notes);
+      } else {
+        setRecentNotes([]);
+      }
+    } catch (error) {
+      console.error('Error fetching recent notes:', error);
+      setRecentNotes([]);
+    }
+  }, []);
 
-const StatusBanner = ({ isConnected, lastUpdate, errors, onRefresh }) => {
-  const hasErrors = Object.keys(errors).length > 0;
-  
-  return (
-    <div className={`p-4 rounded-xl ${hasErrors ? 'bg-amber-50 border border-amber-200' : 'bg-blue-50 border border-blue-200'}`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center">
-          <div className={`w-3 h-3 rounded-full mr-3 ${isConnected ? 'bg-green-500 animate-pulse' : 'bg-yellow-500'}`} />
-          <div>
-            <p className="font-medium">
-              {isConnected ? '✅ Conectado en tiempo real' : '🔄 Actualizando periódicamente'}
-              {hasErrors && ' (con advertencias)'}
-            </p>
-            <p className="text-sm text-gray-600 mt-1">
-              {lastUpdate ? `Última actualización: ${lastUpdate.toLocaleTimeString()}` : 'Cargando...'}
-            </p>
-            {hasErrors && (
-              <p className="text-sm text-amber-700 mt-1">
-                {errors.orders ? '⚠️ Usando datos de ejemplo para órdenes' : ''}
-                {errors.stats ? '⚠️ Estadísticas limitadas' : ''}
-              </p>
-            )}
-          </div>
-        </div>
-        
-        <button
-          onClick={onRefresh}
-          className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors flex items-center whitespace-nowrap"
-        >
-          <span className="mr-2">🔄</span>
-          Actualizar Manualmente
-        </button>
-      </div>
-    </div>
-  );
-};
+  // Recargar todo
+  const loadAllData = useCallback(async (showRefreshing = false) => {
+    if (showRefreshing) setRefreshing(true);
+    setError(null);
+    
+    try {
+      await Promise.all([
+        fetchStats(),
+        fetchRecentActivity(),
+        fetchRecentNotes()
+      ]);
+    } catch (error) {
+      console.error('Error loading dashboard:', error);
+      setError('Error loading dashboard data. Please try again.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [fetchStats, fetchRecentActivity, fetchRecentNotes]);
 
-const WelcomeSection = ({ user, stats }) => (
-  <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl p-8 text-white">
-    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex-1">
-        <h1 className="text-3xl font-bold mb-2">
-          ¡Bienvenido, {user?.username || 'Admin'}! 👋
-        </h1>
-        <p className="text-blue-100 text-lg mb-4">
-          Panel de control del sistema de boosting
-        </p>
-        <div className="flex flex-wrap gap-4 text-sm text-blue-200">
-          <span className="flex items-center bg-white/10 px-3 py-1 rounded-full">
-            <span className="mr-2">📊</span>
-            {stats.totalOrders || 0} órdenes totales
-          </span>
-          <span className="flex items-center bg-white/10 px-3 py-1 rounded-full">
-            <span className="mr-2">💰</span>
-            ${(stats.totalRevenue || 0).toLocaleString()} ingresos
-          </span>
-          <span className="flex items-center bg-white/10 px-3 py-1 rounded-full">
-            <span className="mr-2">👥</span>
-            {stats.totalUsers || 0} usuarios
-          </span>
-        </div>
-      </div>
-      <div className="mt-6 lg:mt-0 lg:ml-6">
-        <div className="bg-white/20 backdrop-blur-sm rounded-xl p-5 text-center">
-          <div className="text-3xl font-bold">{stats.completedOrders || 0}</div>
-          <div className="text-sm opacity-90 mt-1">Órdenes Completadas</div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
+  useEffect(() => {
+    loadAllData();
+  }, [loadAllData]);
 
-const StatsCards = ({ stats }) => {
-  const cards = [
+  // Socket para actualizaciones
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    const handleOrderUpdate = () => {
+      toast.info('Orden actualizada. Actualizando datos...');
+      fetchStats();
+      fetchRecentActivity();
+    };
+
+    socket.on('order_created', handleOrderUpdate);
+    socket.on('order_updated', handleOrderUpdate);
+    socket.on('payment_received', handleOrderUpdate);
+
+    return () => {
+      socket.off('order_created', handleOrderUpdate);
+      socket.off('order_updated', handleOrderUpdate);
+      socket.off('payment_received', handleOrderUpdate);
+    };
+  }, [socket, isConnected, fetchStats, fetchRecentActivity]);
+
+  // Tarjetas principales
+  const statCards = [
     {
-      title: 'Ingresos Totales',
-      value: `$${(stats.totalRevenue || 0).toLocaleString()}`,
-      icon: '💰',
-      color: 'from-green-500 to-emerald-500',
-      description: 'Ingresos brutos generados'
-    },
-    {
-      title: 'Profit Neto',
-      value: `$${Math.round(stats.netProfit || 0).toLocaleString()}`,
-      icon: '💹',
-      color: 'from-emerald-500 to-teal-500',
-      description: `Margen: ${(stats.profitMargin || 0).toFixed(1)}%`
+      title: 'Total Usuarios',
+      value: stats.totalUsers,
+      icon: FaUsers,
+      color: 'from-blue-500 to-cyan-500',
+      bgColor: 'bg-blue-50',
+      link: '/admin/users'
     },
     {
       title: 'Órdenes Totales',
-      value: (stats.totalOrders || 0).toLocaleString(),
-      icon: '📦',
-      color: 'from-blue-500 to-cyan-500',
-      description: `${stats.completedOrders || 0} completadas`
+      value: stats.totalOrders,
+      icon: FaShoppingCart,
+      color: 'from-purple-500 to-pink-500',
+      bgColor: 'bg-purple-50',
+      link: '/admin/orders'
     },
     {
-      title: 'Pendientes',
-      value: (stats.pendingOrders || 0).toLocaleString(),
-      icon: '⏳',
-      color: 'from-amber-500 to-orange-500',
-      description: 'Necesitan atención'
+      title: 'Ingresos Totales',
+      value: formatCurrency(stats.totalRevenue),
+      icon: FaDollarSign,
+      color: 'from-green-500 to-emerald-500',
+      bgColor: 'bg-green-50',
+      link: '/admin/orders?status=completed'
     },
     {
-      title: 'Usuarios',
-      value: (stats.totalUsers || 0).toLocaleString(),
-      icon: '👥',
-      color: 'from-purple-500 to-indigo-500',
-      description: 'Clientes registrados'
-    },
-    {
-      title: 'Tasa de Éxito',
-      value: stats.totalOrders > 0 
-        ? `${Math.round(((stats.completedOrders || 0) / stats.totalOrders) * 100)}%` 
-        : '0%',
-      icon: '✅',
-      color: 'from-teal-500 to-green-500',
-      description: 'Órdenes completadas'
+      title: '💰 A Pagar (50%)',
+      value: formatCurrency(stats.toPay),
+      icon: FaMoneyBillWave,
+      color: 'from-orange-500 to-red-500',
+      bgColor: 'bg-orange-50',
+      link: '#',
+      onClick: handleOpenPayoutModal
     }
   ];
 
+  const secondaryStats = [
+    {
+      title: 'Pendientes',
+      value: stats.pendingOrders,
+      icon: FaClock,
+      color: 'text-yellow-600',
+      bgColor: 'bg-yellow-50',
+      link: '/admin/orders?status=pending,awaiting_payment_confirmation'
+    },
+    {
+      title: 'Pagadas',
+      value: stats.paidOrders,
+      icon: FaCheckCircle,
+      color: 'text-green-600',
+      bgColor: 'bg-green-50',
+      link: '/admin/orders?status=paid'
+    },
+    {
+      title: 'En Progreso',
+      value: stats.inProgressOrders,
+      icon: FaStar,
+      color: 'text-blue-600',
+      bgColor: 'bg-blue-50',
+      link: '/admin/orders?status=in_progress'
+    },
+    {
+      title: 'Completadas',
+      value: stats.completedOrders,
+      icon: FaCheckCircle,
+      color: 'text-green-600',
+      bgColor: 'bg-green-50',
+      link: '/admin/orders?status=completed'
+    },
+    {
+      title: 'Tickets Abiertos',
+      value: stats.openTickets,
+      icon: FaTicketAlt,
+      color: 'text-red-600',
+      bgColor: 'bg-red-50',
+      link: '/admin/tickets'
+    },
+    {
+      title: 'Servicios Activos',
+      value: stats.activeServices,
+      icon: FaGamepad,
+      color: 'text-indigo-600',
+      bgColor: 'bg-indigo-50',
+      link: '/admin/services'
+    }
+  ];
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-96">
+        <FaSpinner className="animate-spin text-blue-500 text-4xl mb-4" />
+        <p className="text-gray-500">Cargando dashboard...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-      {cards.map((card, index) => (
-        <div 
-          key={index} 
-          className="bg-white rounded-xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className={`p-3 rounded-xl bg-gradient-to-r ${card.color} shadow-lg`}>
-              <span className="text-2xl text-white">{card.icon}</span>
+    <div className="p-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
+          <p className="text-gray-600 mt-1">Resumen general de tu negocio</p>
+        </div>
+        <div className="flex items-center gap-4">
+          {isConnected ? (
+            <span className="text-xs text-green-600 flex items-center gap-1 bg-green-50 px-3 py-1.5 rounded-full">
+              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+              Actualizaciones en vivo
+            </span>
+          ) : (
+            <span className="text-xs text-gray-400 flex items-center gap-1 bg-gray-100 px-3 py-1.5 rounded-full">
+              <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+              Modo offline
+            </span>
+          )}
+          <button
+            onClick={() => loadAllData(true)}
+            disabled={refreshing}
+            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 disabled:opacity-50"
+          >
+            <FaSync className={refreshing ? 'animate-spin' : ''} />
+            {refreshing ? 'Actualizando...' : 'Actualizar'}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-800 flex items-center gap-2">
+            <span>⚠️</span> {error}
+          </p>
+        </div>
+      )}
+
+      {/* Main Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {statCards.map((stat, index) => {
+          const Icon = stat.icon;
+          const CardWrapper = stat.onClick ? 'div' : Link;
+          const props = stat.onClick ? { onClick: stat.onClick, className: "cursor-pointer" } : { to: stat.link };
+          
+          return (
+            <CardWrapper
+              key={index}
+              {...props}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg hover:border-blue-300 transition-all group block"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className={`w-12 h-12 ${stat.bgColor} rounded-xl flex items-center justify-center`}>
+                  <Icon className={`text-xl bg-gradient-to-r ${stat.color} bg-clip-text text-transparent`} />
+                </div>
+                <FaExternalLinkAlt className="text-gray-300 group-hover:text-blue-500 transition-colors text-xs" />
+              </div>
+              <p className="text-sm text-gray-500 mb-1">{stat.title}</p>
+              <p className="text-3xl font-bold text-gray-800">{stat.value}</p>
+            </CardWrapper>
+          );
+        })}
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+        {secondaryStats.map((stat, index) => {
+          const Icon = stat.icon;
+          return (
+            <Link
+              key={index}
+              to={stat.link}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 hover:shadow-md hover:border-blue-300 transition-all group"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <div className={`w-8 h-8 ${stat.bgColor} rounded-lg flex items-center justify-center`}>
+                  <Icon className={stat.color} />
+                </div>
+                <FaExternalLinkAlt className="text-gray-300 group-hover:text-blue-500 transition-colors text-[10px] ml-auto" />
+              </div>
+              <p className="text-xs text-gray-500">{stat.title}</p>
+              <p className="text-xl font-bold text-gray-800">{stat.value}</p>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Recent Activity and Notes */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recent Activity */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+            <h2 className="font-semibold text-gray-800 flex items-center gap-2">
+              <FaChartLine className="text-blue-500" />
+              Actividad Reciente
+            </h2>
+            <Link to="/admin/orders" className="text-sm text-blue-600 hover:text-blue-800">
+              Ver todo →
+            </Link>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {recentActivity.length > 0 ? (
+              recentActivity.slice(0, 6).map((activity, index) => (
+                <div key={index} className="px-6 py-4 hover:bg-gray-50 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <div className="text-lg">{activity.action?.split(' ')[0] || '📦'}</div>
+                    <div className="flex-1">
+                      <p className="text-sm text-gray-800">{activity.description}</p>
+                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-3">
+                        <span className="flex items-center gap-1">
+                          <FaUser className="text-gray-400" />
+                          {activity.user}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <FaCalendar className="text-gray-400" />
+                          {formatDate(activity.timestamp)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="px-6 py-8 text-center text-gray-500">
+                <FaChartLine className="text-gray-300 text-3xl mx-auto mb-2" />
+                No hay actividad reciente
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Notes */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+            <h2 className="font-semibold text-gray-800 flex items-center gap-2">
+              <FaComment className="text-green-500" />
+              Notas Recientes
+            </h2>
+            <Link to="/admin/orders" className="text-sm text-blue-600 hover:text-blue-800">
+              Ver órdenes →
+            </Link>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {recentNotes.length > 0 ? (
+              recentNotes.slice(0, 5).map((note, index) => (
+                <div key={index} className="px-6 py-4 hover:bg-gray-50 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                      note.type === 'admin' ? 'bg-blue-100' : 
+                      note.type === 'customer' ? 'bg-green-100' : 'bg-gray-100'
+                    }`}>
+                      <FaUser className={note.type === 'admin' ? 'text-blue-600' : 'text-gray-600'} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Link 
+                          to={`/admin/orders/${note.orderId}`}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                        >
+                          #{note.orderNumber}
+                        </Link>
+                        <span className="text-xs text-gray-400">•</span>
+                        <span className="text-xs text-gray-500 truncate">{note.serviceName}</span>
+                      </div>
+                      <p className="text-sm text-gray-700 line-clamp-2">{note.content}</p>
+                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-3">
+                        <span>{note.userName}</span>
+                        <span>{formatDate(note.createdAt)}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="px-6 py-8 text-center text-gray-500">
+                <FaComment className="text-gray-300 text-3xl mx-auto mb-2" />
+                No hay notas recientes
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Links */}
+      <div className="mt-8 grid grid-cols-2 md:grid-cols-5 gap-3">
+        <Link to="/admin/orders?status=pending,awaiting_payment_confirmation" className="bg-yellow-50 hover:bg-yellow-100 border border-yellow-200 rounded-lg p-3 text-center transition-colors">
+          <span className="text-yellow-700 text-sm font-medium">⏳ Órdenes Pendientes</span>
+        </Link>
+        <Link to="/admin/orders?status=paid" className="bg-green-50 hover:bg-green-100 border border-green-200 rounded-lg p-3 text-center transition-colors">
+          <span className="text-green-700 text-sm font-medium">💰 Pagadas</span>
+        </Link>
+        <Link to="/admin/orders?status=in_progress" className="bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg p-3 text-center transition-colors">
+          <span className="text-blue-700 text-sm font-medium">🔄 En Progreso</span>
+        </Link>
+        <Link to="/admin/tickets?status=open" className="bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg p-3 text-center transition-colors">
+          <span className="text-red-700 text-sm font-medium">🎫 Tickets Abiertos</span>
+        </Link>
+        <Link to="/admin/services" className="bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg p-3 text-center transition-colors">
+          <span className="text-purple-700 text-sm font-medium">⚙️ Gestionar Servicios</span>
+        </Link>
+      </div>
+
+      {/* MODAL DE PAGOS A BOOSTERS */}
+      {showPayoutModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-5xl w-full max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-orange-500 to-red-500 text-white flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <FaMoneyBillWave className="text-2xl" />
+                  Pagos a Boosters (50% de cada orden)
+                </h2>
+                <p className="text-sm text-orange-100 mt-1">
+                  Total a pagar: {formatCurrency(stats.toPay)} | 
+                  Órdenes completadas: {stats.completedOrders}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowPayoutModal(false)}
+                className="text-white hover:bg-white/20 rounded-lg p-2 transition-colors"
+              >
+                <FaTimes className="text-xl" />
+              </button>
+            </div>
+
+            {/* Modal Body - Tabla de órdenes */}
+            <div className="overflow-y-auto max-h-[calc(90vh-120px)] p-6">
+              {completedOrders.length === 0 ? (
+                <div className="text-center py-12">
+                  <FaMoneyBillWave className="text-gray-300 text-5xl mx-auto mb-4" />
+                  <p className="text-gray-500">No hay órdenes completadas para calcular pagos</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50 sticky top-0">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Orden</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Servicio</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">A Pagar (50%)</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Booster Asignado</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {completedOrders.map((order) => (
+                        <tr key={order._id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="text-sm font-mono font-semibold text-gray-900">
+                              #{order.orderNumber}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {formatDate(order.createdAt)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="text-sm font-medium text-gray-900">
+                              {order.service?.name || 'Servicio'}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {order.service?.game || 'N/A'}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="text-sm text-gray-900">{order.user?.username || 'N/A'}</div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="text-sm font-semibold text-gray-900">
+                              {formatCurrency(order.totalPrice || 0)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="text-sm font-bold text-orange-600">
+                              {formatCurrency((order.totalPrice || 0) * 0.5)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <input
+                              type="text"
+                              value={boosterNotes[order._id] || ''}
+                              onChange={(e) => setBoosterNotes(prev => ({
+                                ...prev,
+                                [order._id]: e.target.value
+                              }))}
+                              placeholder="Nombre del booster"
+                              className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                            />
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <button
+                              onClick={() => saveBoosterAssignment(order._id, boosterNotes[order._id])}
+                              disabled={updatingBooster === order._id}
+                              className="bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
+                            >
+                              {updatingBooster === order._id ? (
+                                <FaSpinner className="animate-spin" />
+                              ) : (
+                                <FaSave />
+                              )}
+                              <span>Guardar</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-gray-50 sticky bottom-0">
+                      <tr className="border-t-2 border-gray-200">
+                        <td colSpan="4" className="px-4 py-3 text-right font-bold text-gray-900">
+                          Total a Pagar:
+                        </td>
+                        <td className="px-4 py-3 font-bold text-orange-600 text-lg">
+                          {formatCurrency(completedOrders.reduce((sum, order) => sum + ((order.totalPrice || 0) * 0.5), 0))}
+                        </td>
+                        <td colSpan="2"></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-between">
+              <button
+                onClick={() => setShowPayoutModal(false)}
+                className="px-4 py-2 bg-gray-300 hover:bg-gray-400 text-gray-800 rounded-lg transition-colors"
+              >
+                Cerrar
+              </button>
+              <button
+                onClick={fetchCompletedOrdersForPayout}
+                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
+              >
+                <FaSync />
+                Refrescar
+              </button>
             </div>
           </div>
-          
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-gray-600">{card.title}</p>
-            <p className="text-2xl font-bold text-gray-900">{card.value}</p>
-            <p className="text-xs text-gray-500">{card.description}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const RecentOrdersSection = ({ orders, getStatusBadge, onRefresh, hasError }) => (
-  <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
-    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-6">
-      <div>
-        <h2 className="text-xl font-bold text-gray-800">
-          Órdenes Recientes
-          {hasError && <span className="text-amber-600 text-sm ml-2">(datos de ejemplo)</span>}
-        </h2>
-        <p className="text-gray-600 mt-1">
-          {orders.length} {orders.length === 1 ? 'orden' : 'órdenes'} recientes
-        </p>
-      </div>
-      <button 
-        onClick={onRefresh}
-        className="mt-4 sm:mt-0 text-blue-600 hover:text-blue-800 text-sm font-medium bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-lg transition-colors flex items-center"
-      >
-        <span className="mr-2">🔄</span>
-        Actualizar
-      </button>
-    </div>
-    
-    <div className="space-y-4">
-      {orders.length === 0 ? (
-        <EmptyState 
-          icon="📦"
-          title="No hay órdenes recientes"
-          description="Las nuevas órdenes aparecerán aquí"
-        />
-      ) : (
-        orders.map((order) => (
-          <OrderCard 
-            key={order._id} 
-            order={order} 
-            getStatusBadge={getStatusBadge} 
-          />
-        ))
-      )}
-    </div>
-  </div>
-);
-
-const OrderCard = ({ order, getStatusBadge }) => (
-  <div className="border border-gray-200 rounded-xl p-4 hover:bg-gray-50 transition-all duration-200">
-    <div className="flex justify-between items-start mb-3">
-      <div className="flex-1">
-        <h3 className="font-semibold text-gray-800 text-sm mb-1">
-          {order.service?.name || 'Servicio de Boosting'}
-        </h3>
-        <div className="flex flex-wrap items-center gap-2 mt-2">
-          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-            👤 {order.user?.username || 'Cliente'}
-          </span>
-          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-            🎮 {order.service?.game || 'Videojuego'}
-          </span>
-          <span className="text-xs text-gray-500">
-            {order.createdAtFormatted || new Date(order.createdAt).toLocaleDateString('es-ES')}
-          </span>
-        </div>
-      </div>
-      <div className="ml-4">
-        {getStatusBadge(order.status)}
-      </div>
-    </div>
-    
-    <div className="flex justify-between items-center pt-3 border-t border-gray-100">
-      <span className="font-bold text-green-600">
-        ${order.totalPrice || 0}
-      </span>
-      <span className="text-gray-500 text-xs font-mono">
-        #{order.orderNumber || 'N/A'}
-      </span>
-    </div>
-  </div>
-);
-
-const RecentActivitySection = ({ activity, onRefresh }) => (
-  <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
-    <div className="flex justify-between items-center mb-6">
-      <div>
-        <h2 className="text-xl font-bold text-gray-800">Actividad Reciente</h2>
-        <p className="text-gray-600 mt-1">
-          {activity.length} {activity.length === 1 ? 'actividad' : 'actividades'} recientes
-        </p>
-      </div>
-      <button 
-        onClick={onRefresh}
-        className="text-blue-600 hover:text-blue-800 text-sm font-medium bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-lg transition-colors flex items-center"
-      >
-        <span className="mr-2">🔄</span>
-        Actualizar
-      </button>
-    </div>
-    
-    <div className="space-y-4">
-      {activity.length === 0 ? (
-        <EmptyState 
-          icon="📝"
-          title="No hay actividad reciente"
-          description="La actividad del sistema aparecerá aquí"
-        />
-      ) : (
-        activity.map((item, index) => (
-          <ActivityCard key={index} activity={item} />
-        ))
-      )}
-    </div>
-  </div>
-);
-
-const ActivityCard = ({ activity }) => {
-  const getActivityIcon = (type) => {
-    switch(type) {
-      case 'order': return '📦';
-      case 'ticket': return '🎫';
-      case 'user': return '👤';
-      default: return '📝';
-    }
-  };
-
-  const timestamp = activity.timestamp 
-    ? new Date(activity.timestamp).toLocaleTimeString('es-ES', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      })
-    : 'Ahora';
-
-  return (
-    <div className="border-l-4 border-blue-500 bg-blue-50 p-4 rounded-lg">
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex items-center space-x-2">
-          <span className="text-lg">{getActivityIcon(activity.type)}</span>
-          <span className="font-medium text-gray-800 text-sm">
-            {activity.action}
-          </span>
-        </div>
-        <span className="text-xs text-gray-500">
-          {timestamp}
-        </span>
-      </div>
-      
-      <p className="text-gray-700 text-sm leading-relaxed">
-        {activity.description}
-      </p>
-      
-      {activity.user && (
-        <div className="text-xs text-gray-600 mt-2">
-          <span className="flex items-center">
-            👤 Por: {activity.user}
-          </span>
         </div>
       )}
     </div>
   );
-};
-
-const OrderNotesSection = ({ notes }) => (
-  <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
-    <div className="flex justify-between items-center mb-6">
-      <div>
-        <h2 className="text-xl font-bold text-gray-800">Notas de Órdenes</h2>
-        <p className="text-gray-600 mt-1">
-          {notes.length} {notes.length === 1 ? 'nota' : 'notas'} recientes
-        </p>
-      </div>
-    </div>
-    
-    <div className="space-y-4">
-      {notes.map((note) => (
-        <NoteCard key={note._id} note={note} />
-      ))}
-    </div>
-  </div>
-);
-
-const NoteCard = ({ note }) => {
-  const timestamp = note.createdAt 
-    ? new Date(note.createdAt).toLocaleTimeString('es-ES', { 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      })
-    : 'Reciente';
-
-  const typeColor = note.type === 'admin' ? 'border-blue-500 bg-blue-50' :
-                    note.type === 'customer' ? 'border-green-500 bg-green-50' :
-                    'border-gray-500 bg-gray-50';
-
-  return (
-    <div className={`border-l-4 ${typeColor} p-4 rounded-lg`}>
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex items-center space-x-2">
-          <span className="font-medium text-gray-800 text-sm">
-            Orden #{note.orderNumber}
-          </span>
-          <span className={`px-2 py-1 rounded text-xs font-medium ${
-            note.type === 'admin' ? 'bg-blue-100 text-blue-800' : 
-            note.type === 'customer' ? 'bg-green-100 text-green-800' : 
-            'bg-gray-100 text-gray-800'
-          }`}>
-            {note.type === 'admin' ? 'Admin' : 
-             note.type === 'customer' ? 'Cliente' : 'Sistema'}
-          </span>
-        </div>
-        <span className="text-xs text-gray-500">
-          {timestamp}
-        </span>
-      </div>
-      
-      <p className="text-gray-700 text-sm leading-relaxed">{note.content}</p>
-      
-      <div className="flex justify-between items-center text-xs text-gray-600 mt-2">
-        <span className="flex items-center">
-          👤 {note.userName || 'Sistema'}
-        </span>
-        <span className="text-xs">
-          {note.serviceName && `📦 ${note.serviceName}`}
-        </span>
-      </div>
-    </div>
-  );
-};
-
-const QuickStats = ({ stats }) => (
-  <div className="bg-gradient-to-r from-gray-800 to-gray-900 rounded-2xl p-6 text-white">
-    <h3 className="text-lg font-semibold mb-6 text-center">Resumen del Sistema</h3>
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-      <div>
-        <div className="text-2xl font-bold text-blue-300">{stats.totalOrders || 0}</div>
-        <div className="text-sm text-gray-300">Total Órdenes</div>
-      </div>
-      <div>
-        <div className="text-2xl font-bold text-green-300">
-          ${(stats.totalRevenue || 0).toLocaleString()}
-        </div>
-        <div className="text-sm text-gray-300">Ingresos</div>
-      </div>
-      <div>
-        <div className="text-2xl font-bold text-amber-300">{stats.pendingOrders || 0}</div>
-        <div className="text-sm text-gray-300">Pendientes</div>
-      </div>
-      <div>
-        <div className="text-2xl font-bold text-purple-300">
-          {stats.totalOrders > 0 
-            ? `${Math.round(((stats.completedOrders || 0) / stats.totalOrders) * 100)}%` 
-            : '0%'}
-        </div>
-        <div className="text-sm text-gray-300">Tasa de Éxito</div>
-      </div>
-    </div>
-  </div>
-);
-
-const EmptyState = ({ icon, title, description }) => (
-  <div className="text-center py-12">
-    <div className="text-gray-400 text-6xl mb-4">{icon}</div>
-    <p className="text-gray-500 font-medium text-lg mb-2">{title}</p>
-    <p className="text-gray-400 text-sm">{description}</p>
-  </div>
-);
-
-// ================= FUNCIONES HELPER =================
-
-// Estadísticas por defecto
-const getDefaultStats = () => ({
-  totalOrders: 0,
-  pendingOrders: 0,
-  completedOrders: 0,
-  totalUsers: 0,
-  totalRevenue: 0,
-  netProfit: 0,
-  profitMargin: 0,
-  averageOrderValue: 0,
-  activeBoosters: 0,
-  openTickets: 0
-});
-
-// Órdenes de ejemplo para desarrollo
-const getSampleOrders = () => [
-  {
-    _id: 'sample_1',
-    orderNumber: 'BS000001',
-    user: { username: 'usuario1', email: 'user1@ejemplo.com' },
-    service: { name: 'Boost Ranked Gold', game: 'League of Legends' },
-    status: 'completed',
-    totalPrice: 45.00,
-    createdAt: new Date('2024-01-15T10:30:00'),
-    createdAtFormatted: '15/01/2024',
-    paymentStatus: 'paid'
-  },
-  {
-    _id: 'sample_2',
-    orderNumber: 'BS000002',
-    user: { username: 'usuario2', email: 'user2@ejemplo.com' },
-    service: { name: 'Placement Matches', game: 'Valorant' },
-    status: 'in_progress',
-    totalPrice: 30.00,
-    createdAt: new Date('2024-01-16T14:20:00'),
-    createdAtFormatted: '16/01/2024',
-    paymentStatus: 'pending'
-  },
-  {
-    _id: 'sample_3',
-    orderNumber: 'BS000003',
-    user: { username: 'usuario3', email: 'user3@ejemplo.com' },
-    service: { name: 'Power Leveling', game: 'Diablo 4' },
-    status: 'pending',
-    totalPrice: 25.00,
-    createdAt: new Date('2024-01-17T09:15:00'),
-    createdAtFormatted: '17/01/2024',
-    paymentStatus: 'pending'
-  }
-];
-
-// Generar actividad desde órdenes
-const generateActivityFromOrders = (orders) => {
-  return orders.slice(0, 5).map(order => ({
-    type: 'order',
-    action: order.status === 'completed' ? '✅ Orden Completada' : 
-            order.status === 'pending' ? '🆕 Nueva Orden' : 
-            order.status === 'in_progress' ? '🔄 Orden en Progreso' : '📦 Orden Actualizada',
-    description: `Orden #${order.orderNumber} - ${order.service?.name || 'Servicio'}`,
-    user: order.user?.username || 'Cliente',
-    timestamp: order.createdAt || new Date(),
-    metadata: { status: order.status }
-  }));
 };
 
 export default Dashboard;

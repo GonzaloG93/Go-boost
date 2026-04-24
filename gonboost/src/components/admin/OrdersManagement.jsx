@@ -1,4 +1,5 @@
-// components/admin/OrdersManagement.jsx - VERSIÓN CORREGIDA
+// frontend/src/components/admin/OrdersManagement.jsx - VERSIÓN COMPLETA CORREGIDA
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../../utils/axiosConfig';
@@ -52,10 +53,10 @@ const OrdersManagement = () => {
       const url = statusFilter === 'all' 
         ? '/admin/orders' 
         : `/admin/orders?status=${statusFilter}`;
-      
+
       const response = await axios.get(url);
       const ordersData = response.data.orders || [];
-      
+
       const processedOrders = ordersData.map(order => ({
         ...order,
         totalAmount: order.totalPrice || order.totalAmount || 0,
@@ -63,7 +64,7 @@ const OrdersManagement = () => {
         paymentStatus: order.paymentStatus || 'no_payment',
         paymentMethod: order.paymentMethod || 'none'
       }));
-      
+
       setOrders(processedOrders);
     } catch (error) {
       console.error('Error fetching orders:', error);
@@ -73,23 +74,78 @@ const OrdersManagement = () => {
     }
   };
 
+  // ✅ OBTENER EL NOMBRE DEL SERVICIO (MÚLTIPLES FUENTES)
+  const getServiceName = (order) => {
+    // 1. Intentar desde order.service (populado correctamente)
+    if (order.service?.name) {
+      return order.service.name;
+    }
+    
+    // 2. Intentar desde gameDetails.buildName (para builds)
+    if (order.gameDetails?.buildName) {
+      return order.gameDetails.buildName;
+    }
+    
+    // 3. Intentar desde gameDetails.serviceType (formateado)
+    if (order.gameDetails?.serviceType) {
+      return formatServiceType(order.gameDetails.serviceType);
+    }
+    
+    // 4. Intentar desde order.service.serviceType (si el populate trajo el tipo pero no el nombre)
+    if (order.service?.serviceType) {
+      return formatServiceType(order.service.serviceType);
+    }
+    
+    // 5. Fallback
+    return 'Servicio Desconocido';
+  };
+
+  // ✅ OBTENER EL JUEGO DEL SERVICIO
+  const getServiceGame = (order) => {
+    if (order.service?.game) {
+      return order.service.game;
+    }
+    if (order.gameDetails?.game) {
+      return order.gameDetails.game;
+    }
+    return 'N/A';
+  };
+
+  // ✅ OBTENER EL TIPO DE SERVICIO
+  const getServiceType = (order) => {
+    if (order.service?.serviceType) {
+      return order.service.serviceType;
+    }
+    if (order.gameDetails?.serviceType) {
+      return order.gameDetails.serviceType;
+    }
+    return null;
+  };
+
   // ✅ VERIFICAR SI ES UN BUILD
   const isBuild = (order) => {
-    const serviceType = order.gameDetails?.serviceType || order.service?.serviceType;
+    const serviceType = getServiceType(order);
     return serviceType && (
       serviceType.startsWith('builds_') ||
       serviceType.includes('poe') ||
-      serviceType.includes('d2_')
+      serviceType.includes('d2_') ||
+      serviceType === 'custom_build'
     );
+  };
+
+  // ✅ VERIFICAR SI ES UN SERVICIO CUSTOM (VARIABLE/NEGOCIABLE/RANGE)
+  const isCustomService = (order) => {
+    const priceType = order.service?.priceType || order.gameDetails?.priceType;
+    return priceType && ['variable', 'range', 'negotiable'].includes(priceType);
   };
 
   // ✅ RENDERIZAR DETALLES DE BUILD EN LA TABLA
   const renderBuildDetails = (order) => {
     if (!isBuild(order)) return null;
-    
-    const buildName = order.gameDetails?.buildName || formatServiceType(order.gameDetails?.serviceType || order.service?.serviceType);
+
+    const buildName = order.gameDetails?.buildName || formatServiceType(getServiceType(order));
     const buildSpecs = order.gameDetails?.buildSpecifications;
-    
+
     return (
       <div className="mt-2">
         <div className="flex items-center gap-2">
@@ -99,6 +155,12 @@ const OrdersManagement = () => {
           {order.gameDetails?.includeTormented && (
             <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-1 rounded-full">
               ✨ Tormented
+            </span>
+          )}
+          {isCustomService(order) && (
+            <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-1 rounded-full">
+              💰 {order.service?.priceType === 'variable' ? 'Variable' : 
+                   order.service?.priceType === 'negotiable' ? 'Negociable' : 'Opciones'}
             </span>
           )}
         </div>
@@ -112,10 +174,40 @@ const OrdersManagement = () => {
     );
   };
 
+  // ✅ RENDERIZAR DETALLES DE SERVICIO CUSTOM
+  const renderCustomServiceDetails = (order) => {
+    if (!isCustomService(order)) return null;
+
+    const customerOffer = order.gameDetails?.customPrice || order.totalAmount;
+    const suggestedPrice = order.service?.basePrice || order.gameDetails?.basePrice;
+    const selectedOption = order.gameDetails?.selectedOption;
+
+    return (
+      <div className="mt-2 p-2 bg-amber-50 rounded border border-amber-200">
+        {selectedOption && (
+          <p className="text-xs text-amber-800">
+            <span className="font-medium">Opción:</span> {selectedOption}
+          </p>
+        )}
+        {customerOffer && suggestedPrice && customerOffer !== suggestedPrice && (
+          <p className="text-xs text-amber-800">
+            <span className="font-medium">Oferta:</span> ${customerOffer} 
+            <span className="text-gray-500 ml-1">(Sugerido: ${suggestedPrice})</span>
+          </p>
+        )}
+        {order.gameDetails?.buildSpecifications && (
+          <p className="text-xs text-gray-700 mt-1 line-clamp-2">
+            {order.gameDetails.buildSpecifications}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   // ✅ FORMATEAR MÉTODO DE PAGO
   const formatPaymentMethod = (method) => {
     if (!method || method === 'none') return '-';
-    
+
     const methodMap = {
       'paypal': 'PayPal',
       'binance': 'Binance Pay',
@@ -127,7 +219,7 @@ const OrdersManagement = () => {
       'transfer': 'Transferencia',
       'cash': 'Efectivo'
     };
-    
+
     return methodMap[method.toLowerCase()] || method;
   };
 
@@ -169,7 +261,7 @@ const OrdersManagement = () => {
         icon: '📝'
       }
     };
-    
+
     const config = paymentConfig[paymentStatus] || paymentConfig.no_payment;
     return (
       <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${config.color}`}>
@@ -212,7 +304,7 @@ const OrdersManagement = () => {
         icon: '⏰'
       }
     };
-    
+
     const config = statusConfig[status] || statusConfig.pending;
     return (
       <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${config.color}`}>
@@ -224,7 +316,7 @@ const OrdersManagement = () => {
 
   const handleUpdateStatus = async (orderId, newStatus, e) => {
     e.stopPropagation();
-    
+
     try {
       await axios.put(`/admin/orders/${orderId}/status`, {
         status: newStatus
@@ -254,13 +346,13 @@ const OrdersManagement = () => {
     const searchLower = searchTerm.toLowerCase();
     const matchesSearch = 
       order.user?.username?.toLowerCase().includes(searchLower) ||
-      order.service?.name?.toLowerCase().includes(searchLower) ||
+      getServiceName(order).toLowerCase().includes(searchLower) ||
       order.orderNumber?.toLowerCase().includes(searchLower) ||
       order._id?.toLowerCase().includes(searchLower) ||
       order.gameDetails?.buildSpecifications?.toLowerCase().includes(searchLower);
-    
+
     const matchesPayment = paymentFilter === 'all' || order.paymentStatus === paymentFilter;
-    
+
     return matchesSearch && matchesPayment;
   });
 
@@ -326,7 +418,7 @@ const OrdersManagement = () => {
         <div className="flex-1">
           <input
             type="text"
-            placeholder="Buscar por orden, usuario, servicio o especificaciones de build..."
+            placeholder="Buscar por orden, usuario, servicio o especificaciones..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -408,16 +500,19 @@ const OrdersManagement = () => {
                     </div>
                   </td>
                   <td className="px-6 py-4">
+                    {/* ✅ NOMBRE DEL SERVICIO - CORREGIDO */}
                     <div className="text-sm font-medium text-gray-900">
-                      {order.service?.name || 'N/A'}
+                      {getServiceName(order)}
                     </div>
                     <div className="text-xs text-gray-500">
-                      {order.service?.game || order.gameDetails?.game || 'N/A'}
+                      {getServiceGame(order)}
                     </div>
                     {renderBuildDetails(order)}
+                    {renderCustomServiceDetails(order)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">{order.user?.username || 'N/A'}</div>
+                    <div className="text-xs text-gray-500">{order.user?.email || ''}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                     ${order.totalAmount || 0}
@@ -453,7 +548,7 @@ const OrdersManagement = () => {
             </tbody>
           </table>
         </div>
-        
+
         {filteredOrders.length === 0 && (
           <div className="text-center py-12">
             <div className="text-gray-400 text-6xl mb-4">📦</div>
@@ -475,6 +570,7 @@ const getSampleOrders = () => {
       orderNumber: 'BS000001',
       user: { username: 'usuario1', email: 'user1@example.com' },
       service: { name: 'Rank Boost', game: 'League of Legends' },
+      gameDetails: { game: 'League of Legends', serviceType: 'rank_boost' },
       status: 'pending',
       paymentStatus: 'no_payment',
       paymentMethod: 'none',
@@ -485,7 +581,7 @@ const getSampleOrders = () => {
       _id: 'sample_2',
       orderNumber: 'BS000002',
       user: { username: 'usuario2', email: 'user2@example.com' },
-      service: { name: 'Starter Build', game: 'Diablo 4' },
+      service: { name: 'Starter Build', game: 'Diablo 4', priceType: 'fixed' },
       gameDetails: {
         game: 'Diablo 4',
         serviceType: 'builds_starter',

@@ -1,4 +1,4 @@
-// backend/models/Order.js - VERSIÓN CORREGIDA (con pending_verification)
+// backend/models/Order.js - VERSIÓN COMPLETA CON boosterAssigned
 import mongoose from 'mongoose';
 
 const noteSchema = new mongoose.Schema({
@@ -106,7 +106,16 @@ const orderSchema = new mongoose.Schema({
     type: String,
     enum: ['low', 'normal', 'high', 'urgent'],
     default: 'normal'
+  },
+
+  // ✅ NUEVO CAMPO: Nombre del booster (para referencia rápida y pagos)
+  boosterAssigned: {
+    type: String,
+    default: '',
+    trim: true,
+    index: true  // Índice para búsquedas rápidas
   }
+
 }, {
   timestamps: true,
   toJSON: { virtuals: true },
@@ -119,6 +128,7 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ paymentStatus: 1 });
 orderSchema.index({ orderNumber: 1 });
+orderSchema.index({ boosterAssigned: 1 }); // ✅ NUEVO ÍNDICE
 
 // ✅ MÉTODO ESTÁTICO MEJORADO: Generar orderNumber único
 orderSchema.statics.generateUniqueOrderNumber = async function() {
@@ -241,6 +251,21 @@ orderSchema.methods.addMessage = async function(senderId, message, messageType =
   return this.save();
 };
 
+// ✅ NUEVO MÉTODO: Asignar booster por nombre
+orderSchema.methods.assignBoosterByName = async function(boosterName, adminId = null) {
+  this.boosterAssigned = boosterName;
+  
+  // Agregar nota automática
+  this.notes.push({
+    content: `Booster asignado: ${boosterName}`,
+    type: 'admin',
+    author: adminId,
+    createdAt: new Date()
+  });
+  
+  return this.save();
+};
+
 // Virtuals
 orderSchema.virtual('createdAtFormatted').get(function() {
   return this.createdAt ? this.createdAt.toLocaleDateString('es-ES') : 'N/A';
@@ -248,6 +273,12 @@ orderSchema.virtual('createdAtFormatted').get(function() {
 
 orderSchema.virtual('formattedTotalPrice').get(function() {
   return `$${this.totalPrice?.toFixed(2) || '0.00'}`;
+});
+
+// ✅ NUEVO VIRTUAL: Calcular 50% para pago al booster
+orderSchema.virtual('boosterPayout').get(function() {
+  const total = this.totalPrice || 0;
+  return total * 0.5;
 });
 
 orderSchema.virtual('statusInfo').get(function() {

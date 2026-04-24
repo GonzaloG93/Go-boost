@@ -1,6 +1,7 @@
-// components/admin/OrderDetail.jsx - VERSIÓN CORREGIDA (SIN BOOSTER)
+// components/admin/OrderDetail.jsx - VERSIÓN COMPLETA PARA TODOS LOS SERVICIOS
+
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import axios from '../../utils/axiosConfig';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -19,9 +20,8 @@ const OrderDetail = () => {
   const [updating, setUpdating] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [note, setNote] = useState('');
-  const [statusHistory, setStatusHistory] = useState([]);
   
-  // ✅ Estados para comprobante de pago
+  // Estados para comprobante de pago
   const [paymentProof, setPaymentProof] = useState(null);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [showProofModal, setShowProofModal] = useState(false);
@@ -66,23 +66,15 @@ const OrderDetail = () => {
       setLoading(true);
       setError(null);
       
-      console.log('🔍 Cargando detalles de orden para admin:', orderId);
       const response = await axios.get(`/orders/${orderId}`);
-      
-      console.log('📦 Respuesta:', response.data);
       
       if (response.data.success) {
         const orderData = response.data.order || response.data.data;
         setOrder(orderData);
-        
-        if (orderData.statusHistory) {
-          setStatusHistory(orderData.statusHistory);
-        }
       } else {
         throw new Error(response.data.message || 'Error cargando orden');
       }
     } catch (error) {
-      console.error('❌ Error:', error);
       const errorMsg = error.response?.data?.message || error.message;
       setError(errorMsg);
       toast.error(`Error: ${errorMsg}`);
@@ -91,7 +83,6 @@ const OrderDetail = () => {
     }
   };
 
-  // ✅ OBTENER COMPROBANTE DE PAGO
   const fetchPaymentProof = async () => {
     try {
       const response = await axios.get(`/payments/proof/${orderId}`);
@@ -99,7 +90,7 @@ const OrderDetail = () => {
         setPaymentProof(response.data.data[0]);
       }
     } catch (error) {
-      console.log('No payment proof found or error fetching:', error.message);
+      console.log('No payment proof found');
     }
   };
 
@@ -119,11 +110,7 @@ const OrderDetail = () => {
         setNote('');
         
         if (socket) {
-          socket.emit('order_status_changed', {
-            orderId,
-            newStatus,
-            updatedBy: user._id
-          });
+          socket.emit('order_status_changed', { orderId, newStatus, updatedBy: user._id });
         }
       }
     } catch (error) {
@@ -148,7 +135,7 @@ const OrderDetail = () => {
           ...prev,
           notes: [response.data.note, ...(prev.notes || [])]
         }));
-        setNote(''); // ✅ Se borra después de enviar
+        setNote('');
         toast.success('📝 Nota agregada');
       }
     } catch (error) {
@@ -158,7 +145,6 @@ const OrderDetail = () => {
     }
   };
 
-  // ✅ APROBAR PAGO
   const handleApprovePayment = async () => {
     if (!paymentProof?.paymentId && !order?.paymentReference) {
       toast.error('No se encontró información de pago');
@@ -185,14 +171,12 @@ const OrderDetail = () => {
         fetchOrderDetails();
       }
     } catch (error) {
-      console.error('Error approving payment:', error);
       toast.error('Error aprobando pago');
     } finally {
       setVerifyingPayment(false);
     }
   };
 
-  // ✅ RECHAZAR PAGO
   const handleRejectPayment = async () => {
     if (!paymentProof?.paymentId && !order?.paymentReference) {
       toast.error('No se encontró información de pago');
@@ -220,83 +204,248 @@ const OrderDetail = () => {
         fetchOrderDetails();
       }
     } catch (error) {
-      console.error('Error rejecting payment:', error);
       toast.error('Error rechazando pago');
     } finally {
       setVerifyingPayment(false);
     }
   };
 
-  // ✅ FUNCIÓN PARA VERIFICAR SI ES UN BUILD
+  // ============================================
+  // DETECTORES DE TIPO DE SERVICIO
+  // ============================================
+  
+  const isDuneBaseConstruction = () => {
+    const serviceType = order?.gameDetails?.serviceType || order?.service?.serviceType;
+    return serviceType === 'dune_base_construction';
+  };
+
+  const isLevelingService = () => {
+    const serviceType = order?.gameDetails?.serviceType || order?.service?.serviceType;
+    return ['powerleveling', 'leveling', 'paragon_leveling', 'variable_leveling'].includes(serviceType) ||
+           serviceType?.startsWith('poe2_leveling');
+  };
+
   const isBuild = () => {
     const serviceType = order?.gameDetails?.serviceType || order?.service?.serviceType;
     return serviceType && (
       serviceType.startsWith('builds_') ||
       serviceType.includes('poe') ||
-      serviceType.includes('d2_')
+      serviceType.includes('d2_') ||
+      serviceType === 'custom_build'
     );
   };
 
-  // ✅ FUNCIÓN PARA OBTENER ESPECIFICACIONES DEL CLIENTE
-  const getCustomerSpecifications = () => {
+  const isBundle = () => {
+    const serviceType = order?.gameDetails?.serviceType || order?.service?.serviceType;
+    return serviceType?.includes('_pack');
+  };
+
+  // ============================================
+  // RENDERIZADOR DE DETALLES DEL SERVICIO (UNIVERSAL)
+  // ============================================
+  const renderServiceSpecificDetails = () => {
     if (!order) return null;
     
-    return (
-      order.gameDetails?.buildSpecifications ||
-      order.gameDetails?.notes ||
-      order.notes ||
-      order.specialRequirements ||
-      order.customerNotes
-    );
-  };
-
-  // ✅ RENDERIZAR DETALLES DE BUILD
-  const renderBuildDetails = () => {
-    if (!isBuild()) return null;
-    
-    const serviceType = order.gameDetails?.serviceType || order.service?.serviceType;
-    const buildName = order.gameDetails?.buildName || formatServiceType(serviceType);
-    const specifications = getCustomerSpecifications();
+    const gameDetails = order.gameDetails || {};
+    const buildSpecs = gameDetails.buildSpecifications;
+    const customerNotes = gameDetails.customerNotes || gameDetails.notes;
     
     return (
-      <div className="bg-purple-50 rounded-lg border border-purple-200 p-4 mb-4">
-        <h3 className="font-semibold text-purple-900 mb-3 flex items-center">
-          <span className="mr-2">⚙️</span>
-          Build Details
-        </h3>
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <h2 className="text-lg font-semibold mb-4 flex items-center">
+          <span className="mr-2">📋</span>
+          Service Configuration
+        </h2>
         
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-600">Build Type:</span>
-            <span className="text-sm font-medium text-purple-800 bg-purple-100 px-2 py-1 rounded-full">
-              {buildName}
-            </span>
-          </div>
-          
-          {order.gameDetails?.includeTormented && (
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Upgrade:</span>
-              <span className="text-sm font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">
-                ✨ Tormented Included
-              </span>
+        <div className="space-y-4">
+          {/* DUNE: BASE CONSTRUCTION */}
+          {isDuneBaseConstruction() && (
+            <div className="bg-emerald-50 rounded-lg border border-emerald-200 p-4">
+              <h3 className="font-semibold text-emerald-900 mb-3 flex items-center">
+                <span className="mr-2">🏗️</span>
+                Base Construction Details
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <span className="text-gray-600">Base Size:</span>
+                <span className="font-medium text-gray-800">{gameDetails.baseSize || gameDetails.baseName || 'N/A'}</span>
+                
+                <span className="text-gray-600">Base Price:</span>
+                <span className="font-medium text-gray-800">${gameDetails.basePrice || 0}</span>
+                
+                {gameDetails.addDefenses && (
+                  <>
+                    <span className="text-gray-600">🛡️ Defenses:</span>
+                    <span className="font-medium text-amber-600">+$35</span>
+                  </>
+                )}
+                
+                {gameDetails.addAutomation && (
+                  <>
+                    <span className="text-gray-600">🤖 Automation:</span>
+                    <span className="font-medium text-amber-600">+$45</span>
+                  </>
+                )}
+                
+                {gameDetails.addResources && (
+                  <>
+                    <span className="text-gray-600">💰 Resource Pack:</span>
+                    <span className="font-medium text-amber-600">+$20</span>
+                  </>
+                )}
+                
+                {gameDetails.addClassUnlock && (
+                  <>
+                    <span className="text-gray-600">🎮 Class Unlock:</span>
+                    <span className="font-medium text-amber-600">+$35</span>
+                  </>
+                )}
+                
+                {gameDetails.selectedClass && (
+                  <>
+                    <span className="text-gray-600">Selected Class:</span>
+                    <span className="font-medium text-gray-800">{gameDetails.selectedClass}</span>
+                  </>
+                )}
+              </div>
             </div>
           )}
           
-          {specifications && (
-            <div className="mt-3">
-              <p className="text-sm font-medium text-gray-700 mb-2 flex items-center">
-                <span className="mr-1">📝</span>
-                Customer Requirements:
-              </p>
-              <div className="bg-white p-3 rounded-lg border border-purple-200">
-                <p className="text-sm text-gray-800 whitespace-pre-wrap">{specifications}</p>
+          {/* LEVELING SERVICE */}
+          {isLevelingService() && (
+            <div className="bg-blue-50 rounded-lg border border-blue-200 p-4">
+              <h3 className="font-semibold text-blue-900 mb-3 flex items-center">
+                <span className="mr-2">📈</span>
+                Leveling Details
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <span className="text-gray-600">Current Level:</span>
+                <span className="font-medium text-gray-800">{gameDetails.currentLevel || 'N/A'}</span>
+                
+                <span className="text-gray-600">Desired Level:</span>
+                <span className="font-medium text-gray-800">{gameDetails.desiredLevel || 'N/A'}</span>
+                
+                <span className="text-gray-600">Levels to Gain:</span>
+                <span className="font-medium text-blue-700">
+                  {(gameDetails.desiredLevel || 0) - (gameDetails.currentLevel || 0)} levels
+                </span>
+                
+                {gameDetails.buildAddon && (
+                  <>
+                    <span className="text-gray-600">Build Add-on:</span>
+                    <span className="font-medium text-purple-600 capitalize">{gameDetails.buildTier}</span>
+                  </>
+                )}
+                
+                {gameDetails.addClassUnlock && (
+                  <>
+                    <span className="text-gray-600">Class Unlock:</span>
+                    <span className="font-medium text-amber-600">+$35</span>
+                  </>
+                )}
               </div>
+            </div>
+          )}
+          
+          {/* BUILD DETAILS */}
+          {isBuild() && (
+            <div className="bg-purple-50 rounded-lg border border-purple-200 p-4">
+              <h3 className="font-semibold text-purple-900 mb-3 flex items-center">
+                <span className="mr-2">⚙️</span>
+                Build Details
+              </h3>
+              
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-gray-600">Build Type:</span>
+                  <span className="text-sm font-medium text-purple-800 bg-purple-100 px-2 py-1 rounded-full">
+                    {gameDetails.buildName || gameDetails.finalBuild || formatServiceType(gameDetails.serviceType)}
+                  </span>
+                </div>
+                
+                {gameDetails.includeTormented && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Upgrade:</span>
+                    <span className="text-sm font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">
+                      ✨ Tormented Included
+                    </span>
+                  </div>
+                )}
+                
+                {gameDetails.selectedUpgrades && gameDetails.selectedUpgrades.length > 0 && (
+                  <div>
+                    <p className="text-sm text-gray-600 mb-1">Selected Upgrades:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {gameDetails.selectedUpgrades.map((upgrade, idx) => (
+                        <span key={idx} className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
+                          {upgrade}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          
+          {/* BUNDLE DETAILS */}
+          {isBundle() && (
+            <div className="bg-indigo-50 rounded-lg border border-indigo-200 p-4">
+              <h3 className="font-semibold text-indigo-900 mb-3 flex items-center">
+                <span className="mr-2">📦</span>
+                Bundle Details
+              </h3>
+              <p className="text-sm text-gray-700">
+                Complete package with all included services.
+              </p>
+            </div>
+          )}
+          
+          {/* SPECIAL INSTRUCTIONS (REQUIRED) */}
+          {buildSpecs && (
+            <div className="bg-blue-50 rounded-lg border border-blue-200 p-4">
+              <h3 className="font-semibold text-blue-900 mb-2 flex items-center">
+                <span className="mr-2">📝</span>
+                Special Instructions
+                <span className="ml-2 text-xs text-red-600 bg-red-50 px-2 py-0.5 rounded-full">Required</span>
+              </h3>
+              <p className="text-sm text-gray-800 whitespace-pre-wrap bg-white p-3 rounded border border-blue-100">
+                {buildSpecs}
+              </p>
+            </div>
+          )}
+          
+          {/* ADDITIONAL NOTES */}
+          {customerNotes && customerNotes !== buildSpecs && (
+            <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
+              <h3 className="font-semibold text-gray-700 mb-2 flex items-center">
+                <span className="mr-2">📋</span>
+                Additional Notes
+              </h3>
+              <p className="text-sm text-gray-700 whitespace-pre-wrap bg-white p-3 rounded border border-gray-100">
+                {customerNotes}
+              </p>
+            </div>
+          )}
+          
+          {/* WARNING SI FALTA SPECS EN DUNE BASE */}
+          {isDuneBaseConstruction() && !buildSpecs && (
+            <div className="bg-red-50 rounded-lg border border-red-200 p-4">
+              <p className="text-sm text-red-700 flex items-center">
+                <span className="mr-2">⚠️</span>
+                Missing required specifications (class, location, preferences)
+              </p>
             </div>
           )}
         </div>
       </div>
     );
   };
+
+  // ============================================
+  // BADGES Y FORMATEADORES
+  // ============================================
 
   const getStatusBadge = (status) => {
     const statusConfig = {
@@ -305,7 +454,6 @@ const OrderDetail = () => {
       in_progress: { color: 'bg-indigo-100 text-indigo-800', icon: '🔄', label: 'En Progreso' },
       completed: { color: 'bg-green-100 text-green-800', icon: '✅', label: 'Completado' },
       cancelled: { color: 'bg-red-100 text-red-800', icon: '❌', label: 'Cancelado' },
-      refunded: { color: 'bg-purple-100 text-purple-800', icon: '↩️', label: 'Reembolsado' },
       awaiting_payment_confirmation: { color: 'bg-orange-100 text-orange-800', icon: '⏰', label: 'Esperando Confirmación' }
     };
     const config = statusConfig[status] || statusConfig.pending;
@@ -324,7 +472,6 @@ const OrderDetail = () => {
       paid: { color: 'bg-green-100 text-green-800', icon: '✅', label: 'Pagado' },
       completed: { color: 'bg-green-100 text-green-800', icon: '💰', label: 'Confirmado' },
       failed: { color: 'bg-red-100 text-red-800', icon: '❌', label: 'Fallido' },
-      refunded: { color: 'bg-purple-100 text-purple-800', icon: '↩️', label: 'Reembolsado' },
       no_payment: { color: 'bg-gray-100 text-gray-600', icon: '📝', label: 'Sin Pago' }
     };
     const config = paymentConfig[status] || paymentConfig.no_payment;
@@ -336,32 +483,20 @@ const OrderDetail = () => {
     );
   };
 
-  // ✅ FORMATEAR MÉTODO DE PAGO PARA MOSTRAR CORRECTAMENTE
   const formatPaymentMethod = (method) => {
     if (!method) return 'N/A';
-    
     const methodMap = {
-      'paypal': 'PayPal',
-      'binance': 'Binance Pay',
-      'stripe': 'Stripe',
-      'manual': 'Manual',
-      'nowpayments': 'NOWPayments',
-      'credit_card': 'Tarjeta de Crédito',
-      'wallet': 'Monedero',
-      'transfer': 'Transferencia',
-      'cash': 'Efectivo'
+      'paypal': 'PayPal', 'binance': 'Binance Pay', 'stripe': 'Stripe',
+      'manual': 'Manual', 'nowpayments': 'NOWPayments', 'credit_card': 'Tarjeta de Crédito',
+      'wallet': 'Monedero', 'transfer': 'Transferencia', 'cash': 'Efectivo'
     };
-    
     return methodMap[method.toLowerCase()] || method.toUpperCase();
   };
 
   const formatDate = (date) => {
     return new Date(date).toLocaleString('es-ES', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
     });
   };
 
@@ -396,7 +531,7 @@ const OrderDetail = () => {
 
   return (
     <div className="p-6 space-y-6">
-      {/* Header con navegación */}
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <button
@@ -409,26 +544,24 @@ const OrderDetail = () => {
             Volver
           </button>
           <h1 className="text-2xl font-bold text-gray-900">
-            Orden #{order.orderNumber || order._id.slice(-8)}
+            Orden #{order.orderNumber || order._id?.slice(-8)}
           </h1>
           {getStatusBadge(order.status)}
           {getPaymentBadge(order.paymentStatus)}
         </div>
-        <div className="flex space-x-2">
-          <button
-            onClick={fetchOrderDetails}
-            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
-            title="Actualizar"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </button>
-        </div>
+        <button
+          onClick={fetchOrderDetails}
+          className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg"
+          title="Actualizar"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Columna izquierda - Detalles del servicio */}
+        {/* Columna izquierda */}
         <div className="lg:col-span-2 space-y-6">
           {/* Información del Servicio */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -447,18 +580,17 @@ const OrderDetail = () => {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Tipo</p>
-                <p className="font-medium capitalize">
-                  {order.gameDetails?.buildName || formatServiceType(order.service?.serviceType) || 'N/A'}
-                </p>
+                <p className="font-medium capitalize">{formatServiceType(order.service?.serviceType) || 'N/A'}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-500">Servidor/Región</p>
                 <p className="font-medium">{order.gameDetails?.server || order.gameDetails?.region || 'N/A'}</p>
               </div>
             </div>
-
-            {renderBuildDetails()}
           </div>
+
+          {/* DETALLES ESPECÍFICOS DEL SERVICIO */}
+          {renderServiceSpecificDetails()}
 
           {/* Datos de la cuenta */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -492,7 +624,7 @@ const OrderDetail = () => {
             </div>
           </div>
 
-          {/* Notas y mensajes */}
+          {/* Notas internas */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold mb-4 flex items-center">
               <span className="mr-2">📝</span>
@@ -534,29 +666,27 @@ const OrderDetail = () => {
           </div>
         </div>
 
-        {/* Columna derecha - Acciones y metadata */}
+        {/* Columna derecha */}
         <div className="space-y-6">
           {/* Gestión de Estado */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold mb-4">📋 Gestión de Estado</h2>
-            <div className="space-y-3">
-              <select
-                onChange={(e) => handleStatusChange(e.target.value)}
-                value={order.status}
-                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                disabled={updating}
-              >
-                <option value="pending">⏳ Pendiente</option>
-                <option value="paid">💰 Pagado</option>
-                <option value="in_progress">🔄 En Progreso</option>
-                <option value="completed">✅ Completado</option>
-                <option value="cancelled">❌ Cancelado</option>
-                <option value="awaiting_payment_confirmation">⏰ Esperando Confirmación</option>
-              </select>
-            </div>
+            <select
+              onChange={(e) => handleStatusChange(e.target.value)}
+              value={order.status}
+              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={updating}
+            >
+              <option value="pending">⏳ Pendiente</option>
+              <option value="paid">💰 Pagado</option>
+              <option value="in_progress">🔄 En Progreso</option>
+              <option value="completed">✅ Completado</option>
+              <option value="cancelled">❌ Cancelado</option>
+              <option value="awaiting_payment_confirmation">⏰ Esperando Confirmación</option>
+            </select>
           </div>
 
-          {/* Información del Cliente */}
+          {/* Cliente */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold mb-4">👤 Cliente</h2>
             <div className="space-y-2">
@@ -566,7 +696,7 @@ const OrderDetail = () => {
             </div>
           </div>
 
-          {/* ✅ SECCIÓN DE PAGO MEJORADA - CON MÉTODO CORREGIDO */}
+          {/* Pago */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold mb-4">💳 Información de Pago</h2>
             <div className="space-y-3">
@@ -596,7 +726,7 @@ const OrderDetail = () => {
                 </div>
               )}
 
-              {/* ✅ COMPROBANTE DE PAGO */}
+              {/* Comprobante de pago */}
               {paymentProof && (
                 <div className="mt-4 pt-4 border-t border-gray-200">
                   <p className="text-sm font-medium text-gray-700 mb-2 flex items-center">
@@ -618,18 +748,12 @@ const OrderDetail = () => {
                       </p>
                     )}
                     
-                    {paymentProof.description && (
-                      <p className="text-sm text-gray-600 mt-2">
-                        {paymentProof.description}
-                      </p>
-                    )}
-                    
                     <p className="text-xs text-gray-400 mt-2">
                       Subido: {formatDate(paymentProof.createdAt)}
                     </p>
                     
                     <p className="text-xs mt-2">
-                      Estado del comprobante: 
+                      Estado: 
                       <span className={`ml-1 font-medium ${
                         paymentProof.status === 'approved' ? 'text-green-600' :
                         paymentProof.status === 'rejected' ? 'text-red-600' :
@@ -644,7 +768,7 @@ const OrderDetail = () => {
                 </div>
               )}
 
-              {/* ✅ BOTONES DE APROBAR/RECHAZAR PAGO */}
+              {/* Botones de aprobar/rechazar pago */}
               {order.paymentStatus === 'pending_verification' && (
                 <div className="mt-4 pt-4 border-t border-gray-200">
                   <p className="text-sm font-medium text-gray-700 mb-3">Acciones de Pago:</p>
@@ -652,16 +776,16 @@ const OrderDetail = () => {
                     <button
                       onClick={handleApprovePayment}
                       disabled={verifyingPayment}
-                      className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white py-2 px-4 rounded-lg font-medium transition-colors"
+                      className="flex-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white py-2 px-4 rounded-lg font-medium"
                     >
-                      {verifyingPayment ? 'Procesando...' : '✅ Aprobar Pago'}
+                      {verifyingPayment ? 'Procesando...' : '✅ Aprobar'}
                     </button>
                     <button
                       onClick={handleRejectPayment}
                       disabled={verifyingPayment}
-                      className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white py-2 px-4 rounded-lg font-medium transition-colors"
+                      className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white py-2 px-4 rounded-lg font-medium"
                     >
-                      {verifyingPayment ? 'Procesando...' : '❌ Rechazar Pago'}
+                      {verifyingPayment ? 'Procesando...' : '❌ Rechazar'}
                     </button>
                   </div>
                 </div>
@@ -689,12 +813,6 @@ const OrderDetail = () => {
                   <span>{formatDate(order.completedAt)}</span>
                 </div>
               )}
-              {order.cancelledAt && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Cancelada:</span>
-                  <span>{formatDate(order.cancelledAt)}</span>
-                </div>
-              )}
               <div className="pt-2 border-t">
                 <p className="text-gray-500">ID: <code className="text-xs">{order._id}</code></p>
               </div>
@@ -703,7 +821,7 @@ const OrderDetail = () => {
         </div>
       </div>
 
-      {/* ✅ MODAL PARA VER COMPROBANTE EN GRANDE */}
+      {/* Modal para ver comprobante en grande */}
       {showProofModal && paymentProof && (
         <div 
           className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4"

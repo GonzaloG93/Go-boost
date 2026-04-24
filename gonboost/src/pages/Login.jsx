@@ -152,9 +152,6 @@ const Login = () => {
                     <label className="block text-sm font-medium text-gray-300">
                       Password *
                     </label>
-                    <Link to="/forgot-password" className="text-sm text-yellow-400 hover:text-yellow-300 transition-colors">
-                      Forgot Password?
-                    </Link>
                   </div>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -252,12 +249,12 @@ const Login = () => {
               <div className="text-sm text-gray-400 mt-1">Support</div>
             </div>
             <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-4 text-center border border-gray-700">
-              <div className="text-2xl font-bold text-orange-400">99%</div>
-              <div className="text-sm text-gray-400 mt-1">Success Rate</div>
+              <div className="text-2xl font-bold text-orange-400">All orders</div>
+              <div className="text-sm text-gray-400 mt-1">with guaranteed success</div>
             </div>
             <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-4 text-center border border-gray-700">
-              <div className="text-2xl font-bold text-green-400">5k+</div>
-              <div className="text-sm text-gray-400 mt-1">Satisfied Clients</div>
+              <div className="text-2xl font-bold text-green-400">Fast & secure</div>
+              <div className="text-sm text-gray-400 mt-1">Video-games Services</div>
             </div>
           </div>
         </div>
