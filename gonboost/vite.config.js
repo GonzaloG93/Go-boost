@@ -11,12 +11,9 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react({
         // Configuración optimizada para producción
-        jsxRuntime: 'automatic',
-        babel: {
-          plugins: isProduction ? [
-            ['transform-remove-console', { exclude: ['error', 'warn'] }]
-          ] : []
-        }
+        jsxRuntime: 'automatic'
+        // ✅ Se eliminó la propiedad "babel" porque el plugin babel-plugin-transform-remove-console
+        //    no estaba instalado y el build fallaba en Render. Terser ya elimina los console en producción.
       }),
       // Visualizador de bundle solo en análisis
       mode === 'analyze' && visualizer({
