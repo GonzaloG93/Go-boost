@@ -130,7 +130,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// ================= MIDDLEWARE DE SEGURIDAD =================
+// ================= MIDDLEWARE DE SEGURIDAD (CSP CORREGIDO) =================
 if (isProduction) {
   app.use(helmet({
     contentSecurityPolicy: {
@@ -140,7 +140,14 @@ if (isProduction) {
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
         imgSrc: ["'self'", "data:", "https:", "http:"],
-        connectSrc: ["'self'", "https://api-m.sandbox.paypal.com", "https://api-m.paypal.com", "https://www.google-analytics.com"],
+        connectSrc: [
+          "'self'",
+          "https://api-m.sandbox.paypal.com",
+          "https://api-m.paypal.com",
+          "https://www.google-analytics.com",
+          "https://gonboost-api.onrender.com",   // Backend en Render
+          "wss://gonboost-api.onrender.com"      // WebSocket seguro
+        ],
         frameSrc: ["'self'", "https://www.paypal.com", "https://www.sandbox.paypal.com"]
       }
     },
@@ -166,14 +173,14 @@ if (isProduction) {
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// ================= CONFIGURACIÓN SOCKET.IO =================
+// ================= CONFIGURACIÓN SOCKET.IO (TRANSPORTES CORREGIDOS) =================
 const io = new Server(server, {
   cors: {
     origin: isProduction ? allowedOrigins : true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE']
   },
-  transports: ['websocket', 'polling'],
+  transports: ['polling', 'websocket'],  // Orden óptimo para Render: polling primero
   pingTimeout: 30000,
   pingInterval: 25000
 });
@@ -203,7 +210,7 @@ const authenticateSocket = (socket, next) => {
 
 io.use(authenticateSocket);
 
-// ================= EVENTOS SOCKET.IO =================
+// ================= EVENTOS SOCKET.IO (order_paid CORREGIDO) =================
 io.on('connection', (socket) => {
   console.log(`🔌 Socket connected: ${socket.id} (${socket.username})`);
   
@@ -265,10 +272,13 @@ io.on('connection', (socket) => {
     }
   });
   
+  // ✅ Corrección: solo notificar a la sala de la orden y a los admins
   socket.on('order_paid', (data) => {
     const { orderId, orderNumber } = data;
-    io.emit('order_paid', { orderId, orderNumber });
-    io.to(`order_${orderId}`).emit('order_paid', { orderId, orderNumber });
+    if (orderId) {
+      io.to(`order_${orderId}`).emit('order_paid', { orderId, orderNumber });
+      io.to('admin_room').emit('order_paid', { orderId, orderNumber });
+    }
   });
   
   socket.on('order_updated', (data) => {

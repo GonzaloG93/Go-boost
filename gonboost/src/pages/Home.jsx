@@ -1,4 +1,4 @@
-// src/pages/Home.jsx - VERSIÓN CORREGIDA (SECCIÓN FEATURES COMPLETA)
+// src/pages/Home.jsx - VERSIÓN CORREGIDA (SECCIÓN FEATURES COMPLETA y extracción robusta)
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -158,7 +158,22 @@ const Home = () => {
       setLoading(true);
 
       const response = await axios.get('/boosts');
-      const availableServices = response.data.filter(service => service.available !== false);
+      
+      // ✅ Extracción robusta (soporta array directo o envoltura)
+      let servicesData;
+      if (Array.isArray(response.data)) {
+        servicesData = response.data;
+      } else if (Array.isArray(response.data?.data)) {
+        servicesData = response.data.data;
+      } else if (Array.isArray(response.data?.services)) {
+        servicesData = response.data.services;
+      } else {
+        servicesData = [];
+      }
+
+      const availableServices = servicesData.filter(service => service.available !== false);
+      
+      console.log('Home services:', availableServices); // Verifica que tengan _id
 
       setServices(availableServices);
       setFilteredServices(availableServices);
@@ -569,8 +584,16 @@ const Home = () => {
                                 <span className="text-xs text-gray-400 ml-1">{t('common.usd')}</span>
                               </div>
                             </div>
-                            <button onClick={() => { if (service._id) { navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${service._id}`); } }}
-                              className="relative z-30 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-cyan-500/30 flex items-center gap-1.5 group/btn">
+                            <button 
+                              onClick={() => { 
+                                if (service._id) { 
+                                  navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${service._id}`); 
+                                } else {
+                                  console.error('Home - service missing _id', service);
+                                }
+                              }}
+                              className="relative z-30 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-cyan-500/30 flex items-center gap-1.5 group/btn"
+                            >
                               <span>{t('home.services.orderNow', 'ORDER NOW')}</span>
                               <svg className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
