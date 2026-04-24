@@ -3,19 +3,15 @@ import react from '@vitejs/plugin-react'
 import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig(({ mode }) => {
-  // Cargar variables de entorno según el modo
   const env = loadEnv(mode, process.cwd(), '')
   const isProduction = mode === 'production'
-  
+
   return {
     plugins: [
       react({
-        // Configuración optimizada para producción
         jsxRuntime: 'automatic'
-        // ✅ Se eliminó la propiedad "babel" porque el plugin babel-plugin-transform-remove-console
-        //    no estaba instalado y el build fallaba en Render. Terser ya elimina los console en producción.
+        // ✅ Se eliminó la propiedad "babel" – Terser ya elimina los console en producción
       }),
-      // Visualizador de bundle solo en análisis
       mode === 'analyze' && visualizer({
         open: true,
         filename: 'dist/stats.html',
@@ -23,11 +19,11 @@ export default defineConfig(({ mode }) => {
         brotliSize: true
       })
     ].filter(Boolean),
-    
+
     server: {
       port: 3000,
       host: true,
-      open: false, // ✅ En producción no abrir automáticamente
+      open: false,
       proxy: !isProduction ? {
         '/api': {
           target: env.VITE_API_URL || 'http://localhost:5000',
@@ -47,8 +43,7 @@ export default defineConfig(({ mode }) => {
         'X-Content-Type-Options': 'nosniff'
       }
     },
-    
-    // ✅ CONFIGURACIÓN DE BUILD PARA PRODUCCIÓN
+
     build: {
       outDir: 'dist',
       sourcemap: isProduction ? false : 'hidden',
@@ -63,7 +58,7 @@ export default defineConfig(({ mode }) => {
         },
         mangle: {
           properties: {
-            regex: /^_/ // Mangle propiedades que empiezan con _
+            regex: /^_/
           }
         },
         format: {
@@ -72,30 +67,11 @@ export default defineConfig(({ mode }) => {
       } : undefined,
       rollupOptions: {
         output: {
-          manualChunks: (id) => {
-            if (id.includes('node_modules')) {
-              if (id.includes('react') || id.includes('react-dom')) {
-                return 'vendor-react'
-              }
-              if (id.includes('socket.io')) {
-                return 'vendor-socket'
-              }
-              if (id.includes('axios') || id.includes('jwt-decode')) {
-                return 'vendor-auth'
-              }
-              if (id.includes('@radix-ui') || id.includes('react-router')) {
-                return 'vendor-ui'
-              }
-              return 'vendor-other'
-            }
-          },
           entryFileNames: 'assets/[name]-[hash].js',
           chunkFileNames: 'assets/[name]-[hash].js',
-          assetFileNames: 'assets/[name]-[hash].[ext]',
-          hoistTransitiveImports: false
+          assetFileNames: 'assets/[name]-[hash].[ext]'
         },
         onwarn: (warning, warn) => {
-          // Ignorar warnings específicos
           if (warning.code === 'MODULE_LEVEL_DIRECTIVE') return
           if (warning.code === 'SOURCEMAP_ERROR') return
           warn(warning)
@@ -105,13 +81,11 @@ export default defineConfig(({ mode }) => {
       target: 'es2020',
       cssTarget: 'chrome80',
       reportCompressedSize: true,
-      assetsInlineLimit: 4096 // 4kb
+      assetsInlineLimit: 4096
     },
-    
-    // ✅ BASE PATH PARA PRODUCCIÓN
+
     base: isProduction ? '/' : '/',
-    
-    // ✅ RESOLVER ALIAS PARA MEJOR ORGANIZACIÓN
+
     resolve: {
       alias: {
         '@': '/src',
@@ -124,8 +98,7 @@ export default defineConfig(({ mode }) => {
       },
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.json']
     },
-    
-    // ✅ PREVIEW CONFIG PARA PRODUCCIÓN
+
     preview: {
       port: 3000,
       host: true,
@@ -136,35 +109,31 @@ export default defineConfig(({ mode }) => {
         'X-XSS-Protection': '1; mode=block'
       }
     },
-    
-    // ✅ CONFIGURACIÓN DE CSS
+
     css: {
       devSourcemap: !isProduction,
       modules: {
         localsConvention: 'camelCase',
-        generateScopedName: isProduction 
-          ? '[hash:base64:8]' 
+        generateScopedName: isProduction
+          ? '[hash:base64:8]'
           : '[name]__[local]__[hash:base64:5]'
       },
       postcss: './postcss.config.js'
     },
-    
-    // ✅ OPTIMIZACIONES PARA PRODUCCIÓN
+
     esbuild: {
       drop: isProduction ? ['console', 'debugger'] : [],
       legalComments: 'none'
     },
-    
+
     define: {
       __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '1.0.0'),
       __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
       'process.env.NODE_ENV': JSON.stringify(mode)
     },
-    
-    // ✅ CACHING Y PERFORMANCE
+
     cacheDir: '.vite/cache',
-    
-    // ✅ MANEJO DE ASSETS
+
     assetsInclude: ['**/*.gltf', '**/*.glb', '**/*.hdr']
   }
 })
