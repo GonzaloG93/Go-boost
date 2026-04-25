@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-// src/pages/ServicesPage.jsx - VERSIÓN CON NAVEGACIÓN LOCALIZADA Y EXTRACCIÓN ROBUSTA
-=======
 // src/pages/ServicesPage.jsx - VERSIÓN CON EXTRACCIÓN ROBUSTA Y VALIDACIÓN ESTRICTA DE IDs
->>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -71,31 +67,6 @@ const ServicesPage = () => {
         setError(null);
         
         const response = await axios.get('/boosts');
-<<<<<<< HEAD
-        console.log('Response data:', response.data); // 👈 Para depurar
-
-        // ✅ Extracción robusta (soporta cualquier estructura)
-        let servicesData;
-        if (Array.isArray(response.data)) {
-          servicesData = response.data;
-        } else if (Array.isArray(response.data?.data)) {
-          servicesData = response.data.data;
-        } else if (Array.isArray(response.data?.services)) {
-          servicesData = response.data.services;
-        } else {
-          servicesData = [];
-        }
-
-        // Filtramos y aseguramos que todos tengan _id
-        const availableServices = servicesData
-          .filter(service => service.available !== false && service.isActive !== false)
-          .map(service => ({
-            ...service,
-            _id: service._id || service.id || btoa(service.name + service.serviceType).substring(0, 24)
-          }));
-
-        console.log('Services with _id:', availableServices); // 👈 Verificar en consola
-=======
         console.log('📦 DATOS CRUDOS DEL BACKEND:', response.data); // 👈 Revisa esto en la consola F12
 
         // ✅ Extracción robusta mejorada (Acepta más estructuras de backend)
@@ -141,7 +112,6 @@ const ServicesPage = () => {
         if (availableServices.length === 0 && servicesData.length > 0) {
             toast.warn('Se recibieron datos del servidor, pero ninguno tenía un ID válido.');
         }
->>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
 
         setServices(availableServices);
         setFilteredServices(availableServices);
@@ -482,11 +452,7 @@ const ServicesPage = () => {
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                       {visibleServices.map((service, index) => (
-<<<<<<< HEAD
-                        <ServiceCard key={service._id || service.id || index} service={service} />
-=======
                         <ServiceCard key={service._id} service={service} />
->>>>>>> 54ff333 (fix: corrección de IDs base64 y validación estricta de servicios)
                       ))}
                     </div>
 
