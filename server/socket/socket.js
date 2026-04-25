@@ -1,8 +1,8 @@
 // backend/socket.js - VERSIÓN FINAL CORREGIDA PARA RENDER
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import User from './models/User.js';
-import { allowedOrigins } from './middleware/cors.js'; 
+import User from '../models/User.js';
+import { allowedOrigins } from '../middleware/cors.js'; 
 
 const socketAuthMiddleware = async (socket, next) => {
   try {
