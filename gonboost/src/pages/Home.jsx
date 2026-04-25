@@ -527,7 +527,7 @@ const Home = () => {
                     const gameImage = gameImages[service.game] || '/images/games/default.png';
 
                     return (
-                      <div key={String(service._id)} className="group relative bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-slate-950/95 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-700/50 hover:border-cyan-400/50 transition-all duration-500 hover:transform hover:-translate-y-2 hover:shadow-2xl hover:shadow-cyan-500/20">
+                      <div key={service["_id"]} className="group relative bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-slate-950/95 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-700/50 hover:border-cyan-400/50 transition-all duration-500 hover:transform hover:-translate-y-2 hover:shadow-2xl hover:shadow-cyan-500/20">
                         <div className="absolute top-3 left-3 z-20">
                           <div className={`px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg backdrop-blur-sm flex items-center gap-1.5 ${franchiseData.color || 'bg-gradient-to-r from-cyan-600 to-blue-600'}`}>
                             <span className="text-base leading-none">🎮</span>
@@ -575,9 +575,9 @@ const Home = () => {
                             </div>
                               <button
                                 onClick={() => {
-                                  const sid = service._id?.toString() || service.id;
+                                  const sid = service["_id"]?.toString() || service["id"]?.toString();
                                   if (sid) {
-                                    const slug = service.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim() + '-' + String(service._id).slice(-6);
+                                   const slug = service["name"].toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim() + '-' + String(service["_id"]).slice(-6);
                                     const prefix = currentLanguage === 'en' ? '' : `/${currentLanguage}`;
                                     navigate(`${prefix}/service/${slug}`);
                                   }
@@ -588,7 +588,7 @@ const Home = () => {
                               </button>
                             <button 
                               onClick={() => { 
-                                const sid = service._id?.toString() || service.id;
+                                const sid = service["_id"]?.toString() || service["id"]?.toString();
                                 if (sid) { 
                                   navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${sid}`); 
                                 }
