@@ -9,7 +9,7 @@ import { FaClock, FaStar, FaEye, FaShoppingCart, FaCheck, FaGamepad } from 'reac
 
 const ServiceCard = ({ service }) => {
   // ✅ Obtener el ID del servicio de forma segura
-  const serviceId = service._id || service.id;
+ const serviceId = service._id?.toString() || service.id?.toString();
   
   const { i18n } = useTranslation();
   const currentLang = i18n.language;
