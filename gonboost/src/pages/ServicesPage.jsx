@@ -1,13 +1,16 @@
-// src/pages/ServicesPage.jsx - VERSIÓN CON SLUGS SEO
+// src/pages/ServicesPage.jsx - VERSIÓN CON SLUGS SEO E INTERNACIONALIZACIÓN
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useParams } from 'react-router-dom'; // ✅ Cambio 1: removido useNavigate
+import { useTranslation } from 'react-i18next';
+import { useLocalizedNavigate } from '../hooks/useLocalizedNavigate'; // ✅ Cambio 1: nuevo import
+import LocalizedLink from '../components/LocalizedLink'; // ✅ Cambio 3: import de LocalizedLink
 import axios from '../utils/axiosConfig';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ServiceCard from '../components/ServiceCard';
 import SEO from '../components/SEO/SEO';
 import { BreadcrumbSchema } from '../components/SEO/StructuredData';
 import { toast } from 'react-toastify';
-import { generateServiceSlug } from '../utils/urlHelpers'; // ✅ IMPORTAR
+import { generateServiceSlug } from '../utils/urlHelpers';
 import { 
   GAMES, 
   GAME_SPECIFIC_SERVICES, 
@@ -19,6 +22,10 @@ import {
 } from '../config/gamesConfig';
 
 const ServicesPage = () => {
+  const { t, i18n } = useTranslation(); // ✅ Fix traducción: agregado i18n para re-renderizar
+  const { lang } = useParams();
+  const currentLang = lang || 'en';
+  
   const [services, setServices] = useState([]);
   const [filteredServices, setFilteredServices] = useState([]);
   const [selectedGame, setSelectedGame] = useState('');
@@ -28,7 +35,7 @@ const ServicesPage = () => {
   const [error, setError] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [displayCount, setDisplayCount] = useState(9);
-  const navigate = useNavigate();
+  const navigate = useLocalizedNavigate(); // ✅ Cambio 2: reemplazado useNavigate por useLocalizedNavigate
   const [searchParams] = useSearchParams();
 
   const gameFromUrl = searchParams.get('game');
@@ -140,18 +147,18 @@ const ServicesPage = () => {
     setDisplayCount(9);
   }, [selectedGame, selectedType, activeCategory, searchTerm]);
 
-  // ✅ ACTUALIZADO: Usar slug en lugar de ID
+  // ✅ Usar navigate con prefijo automático (useLocalizedNavigate ya maneja el idioma)
   const handleOrderNow = (service) => {
     if (!service._id) {
       toast.error('Service not available');
       return;
     }
     const serviceSlug = generateServiceSlug(service);
-    navigate(`/service/${serviceSlug}`, { 
-      state: { 
+    navigate(`/service/${serviceSlug}`, {
+      state: {
         service: service,
         fixedPrice: service.basePrice || service.price
-      } 
+      }
     });
   };
 
@@ -207,12 +214,12 @@ const ServicesPage = () => {
               >
                 Browse Services
               </button>
-              <Link
+              <LocalizedLink
                 to="/support"
                 className="border-2 border-cyan-400 text-cyan-400 hover:bg-cyan-400 hover:text-white px-6 md:px-8 py-3 md:py-4 rounded-xl md:rounded-2xl font-bold text-base md:text-lg transition-all duration-300"
               >
                 Custom Order
-              </Link>
+              </LocalizedLink>
             </div>
             
             <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce hidden md:block">
@@ -405,7 +412,7 @@ const ServicesPage = () => {
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                       {visibleServices.map(service => (
-                        <ServiceCard key={service._id} service={service} />
+                        <ServiceCard key={service._id} service={service} onOrderNow={handleOrderNow} />
                       ))}
                     </div>
 
@@ -429,7 +436,7 @@ const ServicesPage = () => {
                     <p className="text-gray-400 mb-8 max-w-md mx-auto px-4">
                       {services.length === 0 
                         ? 'No services available at the moment.' 
-                        : `No services match your filters. Try adjusting your search criteria.`
+                        : 'No services match your filters. Try adjusting your search criteria.'
                       }
                     </p>
                     <button
@@ -458,18 +465,18 @@ const ServicesPage = () => {
               Can't find exactly what you're looking for? Contact us for a personalized service.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link
+              <LocalizedLink
                 to="/"
                 className="bg-gradient-to-r from-gray-700 to-gray-800 hover:from-gray-600 hover:to-gray-700 text-white px-6 lg:px-8 py-3 rounded-xl font-bold transition-all duration-300 border border-gray-600"
               >
                 ← BACK TO HOME
-              </Link>
-              <Link
+              </LocalizedLink>
+              <LocalizedLink
                 to="/support"
                 className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-6 lg:px-8 py-3 rounded-xl font-bold transition-all duration-300 transform hover:scale-105"
               >
                 📞 CUSTOM SERVICE
-              </Link>
+              </LocalizedLink>
             </div>
           </div>
         </section>
