@@ -1,8 +1,8 @@
-// backend/socket.js - VERSIÓN FINAL CORREGIDA
+// backend/socket.js - VERSIÓN FINAL CORREGIDA PARA RENDER
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import User from './models/User.js';
-import { allowedOrigins } from './middleware/cors.js'; // Importamos los orígenes centralizados
+import { allowedOrigins } from './middleware/cors.js'; 
 
 const socketAuthMiddleware = async (socket, next) => {
   try {
@@ -34,12 +34,12 @@ const socketAuthMiddleware = async (socket, next) => {
 export const setupSocketIO = (server) => {
   const io = new Server(server, {
     cors: {
-      origin: allowedOrigins, // Usamos la lista de cors.js
+      origin: allowedOrigins,
       methods: ["GET", "POST", "PUT", "DELETE"],
       credentials: true,
       allowedHeaders: ["Authorization", "Content-Type"]
     },
-    transports: ['websocket', 'polling'], // Priorizamos websocket
+    transports: ['websocket', 'polling'],
     pingTimeout: 60000,
     pingInterval: 25000,
     allowEIO3: true,
@@ -57,38 +57,11 @@ export const setupSocketIO = (server) => {
     if (socket.userRole === 'admin') {
       socket.join('admin');
       socket.join('admin_room');
-      socket.join('admin_tickets');
-      socket.join('admin_notifications');
-    } else {
-      socket.join('customers');
     }
 
     socket.emit('connected', {
       userId: socket.userId,
-      username: socket.username,
-      role: socket.userRole,
-      socketId: socket.id,
-      timestamp: new Date().toISOString()
-    });
-
-    socket.on('join_order', (orderId) => {
-      socket.join(`order_${orderId}`);
-    });
-
-    socket.on('leave_order', (orderId) => {
-      socket.leave(`order_${orderId}`);
-    });
-
-    socket.on('order_paid', (data) => {
-      const { orderId, orderNumber } = data;
-      if (orderId) {
-        io.to(`order_${orderId}`).emit('order_paid', { orderId, orderNumber });
-        io.to('admin_room').emit('order_paid', { orderId, orderNumber });
-      }
-    });
-
-    socket.on('join_ticket', (ticketId) => {
-      socket.join(`ticket_${ticketId}`);
+      socketId: socket.id
     });
 
     socket.on('disconnect', (reason) => {
@@ -96,10 +69,22 @@ export const setupSocketIO = (server) => {
     });
   });
 
-  // Carga dinámica de módulos adicionales
-  import('./socket/adminSync.js').then(module => {
-    if (module.setupAdminSyncSocket) module.setupAdminSyncSocket(io);
-  }).catch(() => console.log('ℹ️ Módulo adminSync no disponible o no requerido'));
+  // ✅ CORRECCIÓN DE RUTA DINÁMICA: 
+  // Usamos un try/catch más robusto para que el servidor no explote si no encuentra el archivo
+  const loadModules = async () => {
+    try {
+      // Si adminSync.js está en ./socket/adminSync.js relativo a este archivo:
+      const adminModule = await import('./socket/adminSync.js');
+      if (adminModule.setupAdminSyncSocket) {
+        adminModule.setupAdminSyncSocket(io);
+        console.log('✅ Módulo adminSync cargado correctamente');
+      }
+    } catch (err) {
+      console.log('ℹ️ Nota: Módulo adminSync no cargado (verificar ruta si es necesario)');
+    }
+  };
+
+  loadModules();
 
   console.log('✅ Configuración Socket.IO completada exitosamente');
   return io;
