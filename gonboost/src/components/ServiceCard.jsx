@@ -1,11 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE } from '../i18n';
 import { generateServiceSlug } from '../utils/urlHelpers';
 import { FaClock, FaStar, FaEye, FaShoppingCart, FaCheck, FaGamepad } from 'react-icons/fa';
 
 const ServiceCard = ({ service }) => {
   // ✅ Obtener el ID del servicio de forma segura
   const serviceId = service._id || service.id;
+  
+  const { i18n } = useTranslation();
+  const currentLang = i18n.language;
+  const prefix = currentLang === DEFAULT_LANGUAGE ? '' : `/${currentLang}`;
   
   const serviceSlug = serviceId ? generateServiceSlug(service) : '#'; // Si no hay ID, no navegar
   const price = service.basePrice || service.price || 0;
@@ -127,7 +133,7 @@ const ServiceCard = ({ service }) => {
         {/* Action Buttons - PROTEGIDOS CONTRA ID FALTANTE */}
         <div className="flex gap-2">
           <Link
-            to={serviceId ? `/service/${serviceSlug}` : '#'}
+            to={serviceId ? `${prefix}/service/${serviceSlug}` : '#'}
             className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 group/view border border-gray-600 hover:border-cyan-400"
             onClick={(e) => {
               if (!serviceId) {
@@ -141,7 +147,7 @@ const ServiceCard = ({ service }) => {
           </Link>
           
           <Link
-            to={serviceId ? `/order/${serviceId}` : '#'}
+            to={serviceId ? `${prefix}/order/${serviceId}` : '#'}
             state={serviceId ? { service, fixedPrice: price } : undefined}
             className={`flex-1 py-2.5 px-3 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 shadow-lg ${
               serviceId 
