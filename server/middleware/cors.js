@@ -1,29 +1,33 @@
-// backend/middleware/cors.js - VERSIÓN FINAL CORREGIDA
-const allowedOrigins = [
+// backend/middleware/cors.js - VERSIÓN FINAL UNIFICADA
+
+// Exportamos la lista para que socket.js también pueda usarla
+export const allowedOrigins = [
   // Desarrollo
   'http://localhost:3000',
   'http://localhost:3001',
-  'http://localhost:5173',  // Vite
+  'http://localhost:5173',
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001',
-  // ✅ IP local (ejemplo)
-  'http://192.168.0.6:3000',
-  'http://192.168.0.6:5173',
   
-  // Producción
+  // Producción (Dominios oficiales)
   'https://gonboost.com',
   'https://www.gonboost.com',
+  'https://admin.gonboost.com',
+  'https://staging.gonboost.com',
   
-  // Staging
-  'https://staging.gonboost.com'
+  // Producción (URLs de Render - CLAVE PARA EVITAR EL ERROR 400)
+  'https://gonboost-frontend.onrender.com',
+  'https://gonboost.onrender.com',
+  'https://gonboost-api.onrender.com'
 ];
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Permitir requests sin origin (apps móviles, Postman, etc)
     if (!origin) return callback(null, true);
     
-    if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+    const isAllowed = allowedOrigins.includes(origin) || process.env.NODE_ENV === 'development';
+    
+    if (isAllowed) {
       callback(null, true);
     } else {
       console.warn(`⚠️ CORS bloqueado para origen: ${origin}`);
@@ -42,18 +46,10 @@ const corsOptions = {
     'X-Socket-ID',
     'X-Debug',
     'X-Order-Id', 
-    'X-User-Id',
-    'X-Token-Expired',
-    'X-Token-Refresh-Suggested'
+    'X-User-Id'
   ],
-  exposedHeaders: [
-    'Content-Length', 
-    'X-Total-Count', 
-    'X-Pagination',
-    'X-Token-Expired',
-    'X-Token-Refresh-Suggested'
-  ],
-  maxAge: 86400, // 24 horas
+  exposedHeaders: ['Content-Length', 'X-Total-Count', 'X-Pagination'],
+  maxAge: 86400,
   optionsSuccessStatus: 200,
   preflightContinue: false
 };

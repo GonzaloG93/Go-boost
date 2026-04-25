@@ -1,15 +1,11 @@
-// backend/middleware/socketMiddleware.js
+// backend/middleware/socketMiddleware.js - VERSIÓN DEFINITIVA
+
 export const socketMiddleware = (io) => {
   return (req, res, next) => {
+    if (!io) {
+      console.warn('⚠️ Socket.io no inicializado en el middleware');
+    }
     req.io = io;
-    next();
-  };
-};
-
-export const ticketSocketMiddleware = (io) => {
-  return (req, res, next) => {
-    req.io = io;
-    req.ticketNamespace = io.of('/tickets');
     next();
   };
 };
@@ -18,9 +14,7 @@ export const injectSocketIO = (io) => {
   return (req, res, next) => {
     if (io) {
       req.io = io;
-      
-      // Si es ruta de soporte, también agregar namespace específico
-      if (req.path.includes('/support')) {
+      if (req.path.includes('/support') || req.path.includes('/tickets')) {
         req.ticketNamespace = io.of('/tickets');
       }
     }
