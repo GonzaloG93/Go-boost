@@ -1,5 +1,4 @@
 // frontend/utils/axiosConfig.js - VERSIÓN FINAL CORREGIDA
-
 import axios from 'axios';
 
 // URL base de la API (sin /api al final)
