@@ -1,11 +1,15 @@
 // frontend/utils/axiosConfig.js - VERSIÓN FINAL PARA PRODUCCIÓN
 import axios from 'axios';
 
-// ✅ URL base de la API: incluye el prefijo /api que espera el backend
 const API_URL = import.meta.env.VITE_API_URL || 
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000'
-    : 'https://api.gonboost.com/api');  // <-- ahora incluye /api
+  (window.location.hostname === 'localhost' 
+    ? 'http://localhost:5000' 
+    : 'https://api.gonboost.com/api'); // ✅ Mantiene /api para rutas REST
+
+const axiosInstance = axios.create({
+  baseURL: API_URL,
+  withCredentials: true,
+});
 
 // ✅ Modo desarrollo
 const hostname = window.location.hostname;

@@ -57,18 +57,16 @@ export const SocketProvider = ({ children }) => {
 
       
       
-      const socketUrl = (import.meta.env.VITE_API_URL || 'https://api.gonboost.com').replace('/api', '');
+      // Localiza la línea de socketUrl y cámbiala por esto:
+      const rawUrl = import.meta.env.VITE_API_URL || 'https://api.gonboost.com';
+      const socketUrl = rawUrl.replace(/\/api$/, '').replace(/\/api\/$/, ''); 
 
       const socket = io(socketUrl, {
         auth: { token: token },
-        transports: ['websocket'],
-        autoConnect: true,
-        forceNew: true, // 👈 Siempre fuerza una nueva conexión para evitar el error 400
-        reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        timeout: 20000
+        transports: ['websocket'], // ✅ Obligatorio para Render
+        forceNew: true,
+        path: '/socket.io/',
+        reconnection: true
       });
 
       socketRef.current = socket;
