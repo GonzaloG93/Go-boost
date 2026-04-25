@@ -186,6 +186,27 @@ const NotFoundPage = () => {
 function AppContent() {
   const location = useLocation();
 
+  // 🔍 DEPURACIÓN: Verifica que la API devuelva _id
+  useEffect(() => {
+    fetch('https://api.gonboost.com/api/boosts')
+      .then(r => r.json())
+      .then(data => {
+        console.log('🔍 Fetch de prueba en App.jsx');
+        console.log('  Tipo:', typeof data, '| Es array:', Array.isArray(data));
+        if (!Array.isArray(data)) {
+          const arr = data.services || data.data;
+          if (Array.isArray(arr)) {
+            console.log(`  Array encontrado con ${arr.length} elementos`);
+            console.log('  Primer objeto:', arr[0]);
+          }
+        } else {
+          console.log(`  Array directo de ${data.length} servicios`);
+          console.log('  Primer servicio tiene _id?:', data[0]?._id);
+        }
+      })
+      .catch(err => console.error('❌ Error en fetch de prueba:', err));
+  }, []);
+
   return (
     <div className="App">
       <Analytics />
