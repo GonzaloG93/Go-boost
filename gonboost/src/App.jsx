@@ -1,4 +1,4 @@
-// App.jsx - VERSIÓN FINAL CON VALIDACIÓN EN useEffect (SIN ERROR DE HOOKS)
+// App.jsx - VERSIÓN CORREGIDA
 import React, { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from 'react-query';
@@ -21,25 +21,25 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 
-const ServicesPage = lazy(() => import('./pages/ServicesPage'));
-const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
-const Order = lazy(() => import('./pages/Order'));
-const Checkout = lazy(() => import('./pages/Checkout'));
-const PaymentCancel = lazy(() => import('./pages/PaymentCancel'));
-const PayPalSuccess = lazy(() => import('./pages/PayPalSuccess'));
-const MyOrders = lazy(() => import('./pages/MyOrders'));
+const ServicesPage     = lazy(() => import('./pages/ServicesPage'));
+const ServiceDetail    = lazy(() => import('./pages/ServiceDetail'));
+const Order            = lazy(() => import('./pages/Order'));
+const Checkout         = lazy(() => import('./pages/Checkout'));
+const PaymentCancel    = lazy(() => import('./pages/PaymentCancel'));
+const PayPalSuccess    = lazy(() => import('./pages/PayPalSuccess'));
+const MyOrders         = lazy(() => import('./pages/MyOrders'));
 const BoosterDashboard = lazy(() => import('./pages/BoosterDashboard'));
-const SupportChat = lazy(() => import('./pages/SupportChat'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const OrderDetails = lazy(() => import('./pages/OrderDetails'));
-const TermsOfService = lazy(() => import('./pages/TermsOfService'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
+const SupportChat      = lazy(() => import('./pages/SupportChat'));
+const Dashboard        = lazy(() => import('./pages/Dashboard'));
+const OrderDetails     = lazy(() => import('./pages/OrderDetails'));
+const TermsOfService   = lazy(() => import('./pages/TermsOfService'));
+const PrivacyPolicy    = lazy(() => import('./pages/PrivacyPolicy'));
 
-const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
-const AdminDashboard = lazy(() => import('./components/admin/Dashboard'));
-const OrdersManagement = lazy(() => import('./components/admin/OrdersManagement'));
-const OrderDetail = lazy(() => import('./components/admin/OrderDetail'));
-const UsersManagement = lazy(() => import('./components/admin/UsersManagement'));
+const AdminLayout       = lazy(() => import('./components/admin/AdminLayout'));
+const AdminDashboard    = lazy(() => import('./components/admin/Dashboard'));
+const OrdersManagement  = lazy(() => import('./components/admin/OrdersManagement'));
+const OrderDetail       = lazy(() => import('./components/admin/OrderDetail'));
+const UsersManagement   = lazy(() => import('./components/admin/UsersManagement'));
 const ServicesManagement = lazy(() => import('./components/admin/ServicesManagement'));
 const TicketsManagement = lazy(() => import('./components/admin/TicketsManagement'));
 
@@ -55,7 +55,7 @@ const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: import.meta.env.PROD,
       refetchOnMount: false,
-      refetchOnReconnect: true
+      refetchOnReconnect: true,
     },
   },
 });
@@ -69,37 +69,36 @@ const LoadingSpinner = () => (
   </div>
 );
 
-// ✅ LanguageLayout corregido (validación en useEffect)
+// ✅ FIX 1: LanguageLayout solo actúa si lang es un idioma válido
+// Si lang no existe o no es válido, renderiza igual con el idioma default
 const LanguageLayout = () => {
   const { i18n } = useTranslation();
   const { lang } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Redirigir si el parámetro 'lang' no es un idioma soportado
+  const isValidLang = lang && SUPPORTED_LANGUAGES.includes(lang);
+
   useEffect(() => {
-    if (lang && !SUPPORTED_LANGUAGES.includes(lang)) {
-      const pathWithoutLang = location.pathname.replace(`/${lang}`, '') || '/';
-      console.warn(`⚠️ LanguageLayout: "${lang}" no es un idioma válido. Redirigiendo a ${pathWithoutLang}`);
-      navigate(pathWithoutLang, { replace: true });
+    // Solo redirigir si lang existe pero NO es idioma válido
+    // (ej: alguien fue a /services sin prefijo — lang sería "services")
+    if (lang && !isValidLang) {
+      console.warn(`⚠️ "${lang}" no es idioma válido, redirigiendo a /`);
+      navigate('/', { replace: true });
+      return;
     }
-  }, [lang, location.pathname, navigate]);
 
-  // Sincronizar idioma
-  useEffect(() => {
+    const targetLang = isValidLang ? lang : DEFAULT_LANGUAGE;
+
     const syncLanguage = async () => {
-      const targetLang = lang && SUPPORTED_LANGUAGES.includes(lang) ? lang : DEFAULT_LANGUAGE;
       if (i18n.language !== targetLang) {
-        if (!i18n.hasResourceBundle(targetLang, 'translation')) {
-          await i18n.loadNamespaces(targetLang);
-        }
         await i18n.changeLanguage(targetLang);
         document.documentElement.lang = targetLang;
         localStorage.setItem('preferredLanguage', targetLang);
       }
     };
     syncLanguage();
-  }, [lang, i18n]);
+  }, [lang, isValidLang, i18n, navigate, location.pathname]);
 
   return <Outlet key={i18n.language} />;
 };
@@ -107,67 +106,70 @@ const LanguageLayout = () => {
 const AdminRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
-
   if (loading) return <LoadingSpinner />;
-
   if (!user || user.role !== 'admin') {
     return <Navigate to="/" state={{ from: location }} replace />;
   }
-
   return children;
 };
 
 const AuthenticatedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const { lang } = useParams();
-  const currentLang = lang || DEFAULT_LANGUAGE;
+  const currentLang = lang && SUPPORTED_LANGUAGES.includes(lang) ? lang : DEFAULT_LANGUAGE;
   if (loading) return <LoadingSpinner />;
-  return user ? children : <Navigate to={`/${currentLang === 'en' ? '' : currentLang + '/'}login`} replace />;
+  const loginPath = currentLang === DEFAULT_LANGUAGE ? '/login' : `/${currentLang}/login`;
+  return user ? children : <Navigate to={loginPath} replace />;
 };
 
 const CustomerRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const { lang } = useParams();
-  const currentLang = lang || DEFAULT_LANGUAGE;
+  const currentLang = lang && SUPPORTED_LANGUAGES.includes(lang) ? lang : DEFAULT_LANGUAGE;
   if (loading) return <LoadingSpinner />;
-  return user && user.role === 'customer' ? children : <Navigate to={`/${currentLang === 'en' ? '' : currentLang}`} replace />;
+  const homePath = currentLang === DEFAULT_LANGUAGE ? '/' : `/${currentLang}`;
+  return user && user.role === 'customer' ? children : <Navigate to={homePath} replace />;
 };
 
 const BoosterRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const { lang } = useParams();
-  const currentLang = lang || DEFAULT_LANGUAGE;
+  const currentLang = lang && SUPPORTED_LANGUAGES.includes(lang) ? lang : DEFAULT_LANGUAGE;
   if (loading) return <LoadingSpinner />;
-  return user && user.role === 'booster' ? children : <Navigate to={`/${currentLang === 'en' ? '' : currentLang}`} replace />;
+  const homePath = currentLang === DEFAULT_LANGUAGE ? '/' : `/${currentLang}`;
+  return user && user.role === 'booster' ? children : <Navigate to={homePath} replace />;
 };
 
+// ✅ FIX 2: RootRedirect sin pantalla negra
+// Usa <Navigate> directo en lugar de window.location + useEffect
 const RootRedirect = () => {
-  useEffect(() => {
-    const savedLang = localStorage.getItem('preferredLanguage');
-    const browserLang = navigator.language.split('-')[0];
-    let targetLang = DEFAULT_LANGUAGE;
-    if (savedLang && SUPPORTED_LANGUAGES.includes(savedLang)) {
-      targetLang = savedLang;
-    } else if (browserLang && SUPPORTED_LANGUAGES.includes(browserLang)) {
-      targetLang = browserLang;
-    }
-    if (targetLang !== DEFAULT_LANGUAGE) {
-      window.location.replace(`/${targetLang}`);
-    } else {
-      window.location.replace('/');
-    }
-  }, []);
-  return <LoadingSpinner />;
+  const savedLang = localStorage.getItem('preferredLanguage');
+  const browserLang = navigator.language?.split('-')[0];
+
+  let targetLang = DEFAULT_LANGUAGE;
+  if (savedLang && SUPPORTED_LANGUAGES.includes(savedLang)) {
+    targetLang = savedLang;
+  } else if (browserLang && SUPPORTED_LANGUAGES.includes(browserLang)) {
+    targetLang = browserLang;
+  }
+
+  // Si el idioma es 'en' (default), quedarse en '/' sin redirigir
+  if (targetLang === DEFAULT_LANGUAGE) {
+    return <Home />;
+  }
+
+  // Para otros idiomas, redirigir a /:lang
+  return <Navigate to={`/${targetLang}`} replace />;
 };
 
 const NotFoundPage = () => {
   const { lang } = useParams();
   const navigate = useNavigate();
-  const currentLang = lang || DEFAULT_LANGUAGE;
-  const prefix = currentLang === 'en' ? '' : `/${currentLang}`;
+  const currentLang = lang && SUPPORTED_LANGUAGES.includes(lang) ? lang : DEFAULT_LANGUAGE;
+  const prefix = currentLang === DEFAULT_LANGUAGE ? '' : `/${currentLang}`;
   return (
     <>
-      <SEO title="Page Not Found - 404" description="The page you are looking for does not exist on Gonboost." robots="noindex, follow" />
+      <SEO title="Page Not Found - 404" description="The page you are looking for does not exist on Gonboost." robots="noindex, follow" canonical={window.location.origin} />
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-blue-50 pt-20">
         <div className="text-center max-w-md mx-auto p-8">
           <div className="text-6xl mb-4">😕</div>
@@ -185,41 +187,24 @@ const NotFoundPage = () => {
 
 function AppContent() {
   const location = useLocation();
-
-  // 🔍 DEPURACIÓN: Verifica que la API devuelva _id
-  useEffect(() => {
-    fetch('https://api.gonboost.com/api/boosts')
-      .then(r => r.json())
-      .then(data => {
-        console.log('🔍 Fetch de prueba en App.jsx');
-        console.log('  Tipo:', typeof data, '| Es array:', Array.isArray(data));
-        if (!Array.isArray(data)) {
-          const arr = data.services || data.data;
-          if (Array.isArray(arr)) {
-            console.log(`  Array encontrado con ${arr.length} elementos`);
-            console.log('  Primer objeto:', arr[0]);
-          }
-        } else {
-          console.log(`  Array directo de ${data.length} servicios`);
-          console.log('  Primer servicio tiene _id?:', data[0]?._id);
-        }
-      })
-      .catch(err => console.error('❌ Error en fetch de prueba:', err));
-  }, []);
-
   return (
     <div className="App">
       <Analytics />
-      <SEO title="Gonboost - Professional Boosting Services" description="Improve your rank in Diablo, World of Warcraft and more with our elite team of professional boosters." robots="index, follow" canonical={window.location.origin} />
+      <SEO
+        title="Gonboost - Professional Boosting Services"
+        description="Improve your rank in Diablo, World of Warcraft and more with our elite team of professional boosters."
+        robots="index, follow"
+        canonical={window.location.origin}
+      />
       <Navbar />
       <main className="relative min-h-[calc(100vh-4rem)]" role="main">
         <Suspense fallback={<LoadingSpinner />}>
           <Routes>
-            {/* Rutas específicas primero */}
+            {/* Rutas fuera del sistema de idiomas */}
             <Route path="/payment/cancel" element={<PaymentCancel />} />
             <Route path="/paypal/success" element={<PayPalSuccess />} />
-            
-            {/* RUTAS DE ADMIN CORREGIDAS (Anidadas con Outlet) */}
+
+            {/* Admin */}
             <Route path="/admin" element={
               <AdminRoute>
                 <AdminLayout>
@@ -236,16 +221,37 @@ function AppContent() {
               <Route path="users" element={<UsersManagement />} />
               <Route path="services" element={<ServicesManagement />} />
               <Route path="tickets" element={<TicketsManagement />} />
-              <Route path="payments" element={<div className="p-6"><h1 className="text-2xl font-bold">Payments Management</h1><p className="mt-2 text-gray-600">Coming soon...</p></div>} />
+              <Route path="payments" element={<div className="p-6"><h1 className="text-2xl font-bold">Payments Management</h1></div>} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
 
-            {/* Redirección raíz */}
-            <Route path="/" element={<RootRedirect />} />
+            {/* ✅ FIX 3: Rutas con idioma explícito primero */}
+            {/* Para idiomas no-default (es, de, fr, nl, pt, ru) */}
+            {SUPPORTED_LANGUAGES.filter(l => l !== DEFAULT_LANGUAGE).map(lang => (
+              <Route key={lang} path={`/${lang}`} element={<LanguageLayout />}>
+                <Route index element={<Home />} />
+                <Route path="services" element={<ServicesPage />} />
+                <Route path="service/:serviceId" element={<ServiceDetail />} />
+                <Route path="login" element={<Login />} />
+                <Route path="register" element={<Register />} />
+                <Route path="terms" element={<TermsOfService />} />
+                <Route path="terms-of-service" element={<TermsOfService />} />
+                <Route path="privacy" element={<PrivacyPolicy />} />
+                <Route path="privacy-policy" element={<PrivacyPolicy />} />
+                <Route path="order/:serviceId" element={<AuthenticatedRoute><Order /></AuthenticatedRoute>} />
+                <Route path="checkout/:orderId" element={<AuthenticatedRoute><Checkout /></AuthenticatedRoute>} />
+                <Route path="orders/:orderId" element={<AuthenticatedRoute><OrderDetails /></AuthenticatedRoute>} />
+                <Route path="support" element={<AuthenticatedRoute><SupportChat /></AuthenticatedRoute>} />
+                <Route path="my-orders" element={<AuthenticatedRoute><MyOrders /></AuthenticatedRoute>} />
+                <Route path="dashboard" element={<CustomerRoute><Dashboard /></CustomerRoute>} />
+                <Route path="booster/dashboard" element={<BoosterRoute><BoosterDashboard /></BoosterRoute>} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+            ))}
 
-            {/* Rutas con idioma opcional */}
-            <Route path="/:lang?" element={<LanguageLayout />}>
-              <Route index element={<Home />} />
+            {/* Rutas en inglés (sin prefijo) */}
+            <Route path="/" element={<LanguageLayout />}>
+              <Route index element={<RootRedirect />} />
               <Route path="services" element={<ServicesPage />} />
               <Route path="service/:serviceId" element={<ServiceDetail />} />
               <Route path="login" element={<Login />} />
@@ -254,7 +260,6 @@ function AppContent() {
               <Route path="terms-of-service" element={<TermsOfService />} />
               <Route path="privacy" element={<PrivacyPolicy />} />
               <Route path="privacy-policy" element={<PrivacyPolicy />} />
-              
               <Route path="order/:serviceId" element={<AuthenticatedRoute><Order /></AuthenticatedRoute>} />
               <Route path="checkout/:orderId" element={<AuthenticatedRoute><Checkout /></AuthenticatedRoute>} />
               <Route path="orders/:orderId" element={<AuthenticatedRoute><OrderDetails /></AuthenticatedRoute>} />
@@ -264,7 +269,7 @@ function AppContent() {
               <Route path="booster/dashboard" element={<BoosterRoute><BoosterDashboard /></BoosterRoute>} />
             </Route>
 
-            {/* 404 */}
+            {/* 404 global */}
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

@@ -102,14 +102,25 @@ export const preloadLanguages = async () => {
   console.log('✅ Todos los idiomas precargados');
 };
 
-// Función helper para obtener la URL con el idioma correcto
+// ✅ FIX: regex incluye 'en' para limpiarlo también
 export const getLocalizedUrl = (path, targetLang) => {
   if (!path) return '/';
-  if (targetLang === 'en') {
-    return path.replace(/^\/(es|de|fr|nl|pt|ru)(\/|$)/, '/');
+
+  // Eliminar cualquier prefijo de idioma existente (incluido /en si lo hubiera)
+  const allLangs = SUPPORTED_LANGUAGES.join('|'); // 'en|es|de|fr|nl|pt|ru'
+  const pathWithoutLang = path.replace(
+    new RegExp(`^\\/(${allLangs})(\\/|$)`),
+    '/'
+  );
+
+  if (targetLang === DEFAULT_LANGUAGE) {
+    // Inglés: URL sin prefijo
+    return pathWithoutLang || '/';
   }
-  const pathWithoutLang = path.replace(/^\/(es|en|de|fr|nl|pt|ru)(\/|$)/, '/');
-  return `/${targetLang}${pathWithoutLang === '/' ? '' : pathWithoutLang}`;
+
+  // Otros idiomas: agregar prefijo
+  const cleanPath = pathWithoutLang === '/' ? '' : pathWithoutLang;
+  return `/${targetLang}${cleanPath}`;
 };
 
 // Función helper para obtener el idioma actual de la URL
@@ -119,17 +130,30 @@ export const getLanguageFromUrl = (pathname) => {
   return (firstSegment && SUPPORTED_LANGUAGES.includes(firstSegment)) ? firstSegment : 'en';
 };
 
-// Función para generar etiquetas hreflang
 export const generateHreflangTags = (currentPath, baseUrl = 'https://gonboost.com') => {
-  const tags = [];
-  SUPPORTED_LANGUAGES.forEach(lang => {
-    const url = lang === 'en'
-      ? `${baseUrl}${currentPath.replace(/^\/(es|de|fr|nl|pt|ru)(\/|$)/, '/')}`
-      : `${baseUrl}/${lang}${currentPath.replace(/^\/(es|en|de|fr|nl|pt|ru)(\/|$)/, '/')}`;
-    tags.push({ lang, url: url.replace(/\/+/g, '/').replace(/\/$/, '') || `${baseUrl}/` });
+  const allLangs = SUPPORTED_LANGUAGES.join('|');
+  const langRegex = new RegExp(`^\\/(${allLangs})(\\/|$)`);
+
+  // Limpiar el path una sola vez
+  const cleanPath = currentPath.replace(langRegex, '/');
+
+  const tags = SUPPORTED_LANGUAGES.map(lang => {
+    const url = lang === DEFAULT_LANGUAGE
+      ? `${baseUrl}${cleanPath}`
+      : `${baseUrl}/${lang}${cleanPath === '/' ? '' : cleanPath}`;
+
+    return {
+      lang,
+      url: url.replace(/\/+/g, '/').replace(/\/$/, '') || `${baseUrl}/`
+    };
   });
-  const defaultUrl = `${baseUrl}${currentPath.replace(/^\/(es|de|fr|nl|pt|ru)(\/|$)/, '/')}`;
-  tags.push({ lang: 'x-default', url: defaultUrl.replace(/\/+/g, '/').replace(/\/$/, '') || `${baseUrl}/` });
+
+  // x-default apunta siempre a la versión en inglés (sin prefijo)
+  tags.push({
+    lang: 'x-default',
+    url: (`${baseUrl}${cleanPath}`).replace(/\/+/g, '/').replace(/\/$/, '') || `${baseUrl}/`
+  });
+
   return tags;
 };
 
