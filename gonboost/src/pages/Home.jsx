@@ -25,6 +25,20 @@ const Home = () => {
   const homeSchema = WebSiteSchema();
   const currentLanguage = i18n.language;
 
+  // ✅ FIX: extraer _id sin que Vite lo minifique
+  const getServiceId = (svc) => {
+    const keys = Object.keys(svc);
+    const idKey = keys.find(k => k === '_id');
+    return idKey ? String(svc[idKey]) : null;
+  };
+
+  const getServiceSlug = (svc) => {
+    const sid = getServiceId(svc);
+    if (!sid) return null;
+    const slug = svc.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
+    return `${slug}-${sid.slice(-6)}`;
+  };
+
   // ✅ Características COMPLETAS con iconos incluidos
   const eliteFeatures = [
     {
@@ -575,9 +589,8 @@ const Home = () => {
                             </div>
                               <button
                                 onClick={() => {
-                                  const sid = service["_id"]?.toString() || service["id"]?.toString();
-                                  if (sid) {
-                                   const slug = service["name"].toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim() + '-' + String(service["_id"]).slice(-6);
+                                  const slug = getServiceSlug(service);
+                                  if (slug) {
                                     const prefix = currentLanguage === 'en' ? '' : `/${currentLanguage}`;
                                     navigate(`${prefix}/service/${slug}`);
                                   }
@@ -588,9 +601,10 @@ const Home = () => {
                               </button>
                             <button 
                               onClick={() => { 
-                                const sid = service["_id"]?.toString() || service["id"]?.toString();
+                                const sid = getServiceId(service);
                                 if (sid) { 
-                                  navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${sid}`); 
+                                  const prefix = currentLanguage === 'en' ? '' : `/${currentLanguage}`;
+                                  navigate(`${prefix}/order/${sid}`); 
                                 }
                               }}
                               className="relative z-30 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-cyan-500/30 flex items-center gap-1.5 group/btn"
