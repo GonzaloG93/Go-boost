@@ -7,16 +7,10 @@ import ServiceCard from '../components/ServiceCard';
 import SEO from '../components/SEO/SEO';
 import { BreadcrumbSchema } from '../components/SEO/StructuredData';
 import { toast } from 'react-toastify';
-import { generateServiceSlug } from '../utils/urlHelpers';
 import { useLocalizedNavigate } from '../hooks/useLocalizedNavigate';
-import LocalizedLink from '../components/LocalizedLink';
 import { 
   GAMES, 
-  ALL_SERVICE_TYPES, 
-  SERVICE_CATEGORIES,
-  formatServiceType,
-  getServiceTypesForGame,
-  categorizeService
+  SERVICE_CATEGORIES 
 } from '../config/gamesConfig';
 
 const ServicesPage = () => {
@@ -27,19 +21,9 @@ const ServicesPage = () => {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedGame, setSelectedGame] = useState('');
-  const [selectedType, setSelectedType] = useState('');
+  const [selectedGame, setSelectedGame] = useState(searchParams.get('game') || '');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
-  const [displayCount, setDisplayCount] = useState(9);
-
-  const gameFromUrl = searchParams.get('game');
-  const typeFromUrl = searchParams.get('type');
-
-  useEffect(() => {
-    if (gameFromUrl) setSelectedGame(gameFromUrl);
-    if (typeFromUrl) setSelectedType(typeFromUrl);
-  }, [gameFromUrl, typeFromUrl]);
 
   useEffect(() => {
     const fetchServices = async () => {
@@ -48,140 +32,166 @@ const ServicesPage = () => {
         setError(null);
         
         const response = await axios.get('/boosts');
-        console.log('📦 DATOS RECIBIDOS DEL BACKEND:', response.data);
-
-        // Extracción robusta de datos (maneja diferentes formatos de respuesta)
-        let servicesData = [];
+        
+        // --- LÓGICA DE EXTRACCIÓN ROBUSTA ---
+        let rawData = [];
         if (Array.isArray(response.data)) {
-          servicesData = response.data;
+          rawData = response.data;
         } else if (response.data?.data && Array.isArray(response.data.data)) {
-          servicesData = response.data.data;
-        } else if (response.data?.services && Array.isArray(response.data.services)) {
-          servicesData = response.data.services;
+          rawData = response.data.data;
         } else if (response.data?.boosts && Array.isArray(response.data.boosts)) {
-          servicesData = response.data.boosts;
+          rawData = response.data.boosts;
         }
 
-        // Validación y normalización de IDs
-        const availableServices = servicesData
-          .filter(s => s.available !== false && s.isActive !== false)
+        const validServices = rawData
           .map(s => {
-            const realId = s._id || s.id;
-            if (!realId) return null;
-            return { ...s, _id: realId };
+            const item = s._doc || s; // Maneja si Mongoose devuelve el wrapper _doc
+            const id = item._id || item.id;
+            return id ? { ...item, _id: id } : null;
           })
-          .filter(s => s !== null);
+          .filter(s => s !== null && s.isActive !== false);
 
-        if (availableServices.length === 0 && servicesData.length > 0) {
-          toast.warn(t('Se recibieron datos, pero no se encontraron IDs válidos.'));
+        if (rawData.length > 0 && validServices.length === 0) {
+          console.error("⚠️ Estructura de datos incompatible:", rawData[0]);
+          toast.error("Error de formato en los datos recibidos");
         }
 
-        setServices(availableServices);
+        setServices(validServices);
       } catch (err) {
-        console.error('❌ Error al cargar servicios:', err);
+        console.error('❌ Error fetching services:', err);
         setError(t('common.error'));
         toast.error(t('common.error'));
       } finally {
         setLoading(false);
       }
     };
-    
+
     fetchServices();
   }, [t]);
 
-  // Lógica de filtrado
+  // Filtrado combinado: Juego + Categoría + Buscador
   const filteredServices = useMemo(() => {
-    let result = services;
-    
-    if (selectedGame) {
-      result = result.filter(s => s.game === selectedGame);
-    }
-    
-    if (selectedType) {
-      result = result.filter(s => s.serviceType === selectedType);
-    }
-    
-    if (activeCategory !== 'all') {
-      result = result.filter(s => categorizeService(s.serviceType) === activeCategory);
-    }
-    
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(s => 
-        s.name?.toLowerCase().includes(term) || 
-        s.game?.toLowerCase().includes(term)
-      );
-    }
-    
-    return result;
-  }, [services, selectedGame, selectedType, activeCategory, searchTerm]);
+    return services.filter(service => {
+      const matchesGame = !selectedGame || service.game === selectedGame;
+      const matchesCategory = activeCategory === 'all' || service.category === activeCategory;
+      const matchesSearch = !searchTerm || 
+        service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        service.description?.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      return matchesGame && matchesCategory && matchesSearch;
+    });
+  }, [services, selectedGame, activeCategory, searchTerm]);
 
-  const visibleServices = filteredServices.slice(0, displayCount);
+  if (error) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-4">{error}</h2>
+          <button 
+            onClick={() => window.location.reload()}
+            className="px-6 py-2 bg-blue-600 rounded-lg hover:bg-blue-500"
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <SEO title={t('seo.services.title')} description={t('seo.services.description')} />
-      
-      <div className="min-h-screen bg-slate-900 text-white pt-20">
-        <div className="container mx-auto px-4">
-          <header className="text-center mb-12">
-            <h1 className="text-4xl md:text-6xl font-black mb-4">
-              <span className="bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-                {t('servicesPage.hero.line1')}
-              </span>
-            </h1>
-            <p className="text-gray-400 max-w-2xl mx-auto">
-              {t('servicesPage.hero.subtitle')}
-            </p>
-          </header>
+    <div className="min-h-screen bg-black text-white pb-20">
+      <SEO 
+        title={t('services.title')}
+        description={t('services.description')}
+      />
+      <BreadcrumbSchema />
 
-          {/* Buscador y Filtros */}
-          <div className="bg-white/5 backdrop-blur-md rounded-2xl p-6 mb-8 border border-white/10">
+      {/* Header & Filtros */}
+      <div className="container mx-auto px-4 pt-24">
+        <div className="mb-12">
+          <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
+            {t('services.title')}
+          </h1>
+          <p className="text-gray-400 max-w-2xl">
+            {t('services.subtitle')}
+          </p>
+        </div>
+
+        {/* Barra de Búsqueda y Filtros Rápidos */}
+        <div className="space-y-6 mb-10">
+          <div className="flex flex-col md:flex-row gap-4">
             <input
               type="text"
-              placeholder={t('servicesPage.filters.searchPlaceholder')}
-              className="w-full p-4 bg-gray-800 rounded-xl mb-4 border border-gray-700"
+              placeholder={t('common.search')}
+              className="flex-1 bg-gray-900/50 border border-gray-800 rounded-xl px-6 py-3 focus:outline-none focus:border-blue-500 transition-colors"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             
-            <div className="flex flex-wrap gap-2">
-              <button 
-                onClick={() => setSelectedGame('')}
-                className={`px-4 py-2 rounded-full text-sm ${!selectedGame ? 'bg-blue-600' : 'bg-gray-800'}`}
-              >
-                {t('servicesPage.filters.allGames')}
-              </button>
+            <select 
+              value={selectedGame}
+              onChange={(e) => setSelectedGame(e.target.value)}
+              className="bg-gray-900/50 border border-gray-800 rounded-xl px-6 py-3 focus:outline-none focus:border-blue-500"
+            >
+              <option value="">{t('servicesPage.filters.allGames')}</option>
               {GAMES.map(game => (
-                <button 
-                  key={game}
-                  onClick={() => setSelectedGame(game)}
-                  className={`px-4 py-2 rounded-full text-sm ${selectedGame === game ? 'bg-blue-600' : 'bg-gray-800'}`}
-                >
-                  {game}
-                </button>
+                <option key={game} value={game}>{game}</option>
               ))}
-            </div>
+            </select>
           </div>
 
-          {loading ? (
-            <div className="flex justify-center py-20"><LoadingSpinner /></div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visibleServices.map(service => (
-                <ServiceCard key={service._id} service={service} />
-              ))}
-            </div>
-          )}
-
-          {!loading && visibleServices.length === 0 && (
-            <div className="text-center py-20 text-gray-500">
-              <p className="text-xl">{t('servicesPage.noServicesFound')}</p>
-            </div>
-          )}
+          {/* Categorías (Pills) */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setActiveCategory('all')}
+              className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                activeCategory === 'all' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-gray-900 text-gray-400 hover:bg-gray-800'
+              }`}
+            >
+              {t('common.all')}
+            </button>
+            {Object.entries(SERVICE_CATEGORIES).map(([key, value]) => (
+              <button
+                key={key}
+                onClick={() => setActiveCategory(key)}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                  activeCategory === key ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-gray-900 text-gray-400 hover:bg-gray-800'
+                }`}
+              >
+                {t(`categories.${key}`)}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {/* Grid de Servicios */}
+        {loading ? (
+          <div className="flex justify-center py-20">
+            <LoadingSpinner />
+          </div>
+        ) : (
+          <>
+            {filteredServices.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {filteredServices.map(service => (
+                  <ServiceCard key={service._id} service={service} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-20 bg-gray-900/20 rounded-3xl border border-dashed border-gray-800">
+                <p className="text-gray-500 text-lg">{t('common.noResults')}</p>
+                <button 
+                  onClick={() => { setSelectedGame(''); setSearchTerm(''); setActiveCategory('all'); }}
+                  className="mt-4 text-blue-400 hover:underline"
+                >
+                  {t('common.clearFilters')}
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </>
+    </div>
   );
 };
 

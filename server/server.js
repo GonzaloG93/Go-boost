@@ -100,6 +100,21 @@ app.use('/api/support', (req, res, next) => {
 });
 
 // ================= RUTAS =================
+// Ruta raíz informativa
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'GonBoost API funcionando correctamente',
+    version: '1.0.0',
+    timestamp: new Date().toISOString(),
+    endpoints: {
+      health: '/health',
+      api: '/api',
+      docs: '/api/docs'
+    }
+  });
+});
+
 // Health check detallado
 app.get('/health', (req, res) => {
   const healthData = {
@@ -237,6 +252,7 @@ const startServer = async () => {
       console.log(`🔧 Mode: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🌐 Frontend URL: ${FRONTEND_URL}`);
       console.log(`📡 Socket.IO ready`);
+      console.log(`🔗 Health check: http://localhost:${PORT}/health`);
       console.log('='.repeat(50));
     });
 
@@ -303,7 +319,6 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 // Manejo de errores no capturados
 process.on('unhandledRejection', (reason, promise) => {
   console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
-  // No cerrar el proceso en producción, solo loggear
 });
 
 process.on('uncaughtException', (error) => {
