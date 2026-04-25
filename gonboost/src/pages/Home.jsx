@@ -527,7 +527,7 @@ const Home = () => {
                     const gameImage = gameImages[service.game] || '/images/games/default.png';
 
                     return (
-                      <div key={service._id} className="group relative bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-slate-950/95 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-700/50 hover:border-cyan-400/50 transition-all duration-500 hover:transform hover:-translate-y-2 hover:shadow-2xl hover:shadow-cyan-500/20">
+                      <div key={String(service._id)} className="group relative bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-slate-950/95 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-700/50 hover:border-cyan-400/50 transition-all duration-500 hover:transform hover:-translate-y-2 hover:shadow-2xl hover:shadow-cyan-500/20">
                         <div className="absolute top-3 left-3 z-20">
                           <div className={`px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg backdrop-blur-sm flex items-center gap-1.5 ${franchiseData.color || 'bg-gradient-to-r from-cyan-600 to-blue-600'}`}>
                             <span className="text-base leading-none">🎮</span>
@@ -573,12 +573,24 @@ const Home = () => {
                                 <span className="text-xs text-gray-400 ml-1">{t('common.usd')}</span>
                               </div>
                             </div>
+                              <button
+                                onClick={() => {
+                                  const sid = service._id?.toString() || service.id;
+                                  if (sid) {
+                                    const slug = service.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim() + '-' + String(service._id).slice(-6);
+                                    const prefix = currentLanguage === 'en' ? '' : `/${currentLanguage}`;
+                                    navigate(`${prefix}/service/${slug}`);
+                                  }
+                                }}
+                                className="relative z-30 bg-gray-700 hover:bg-gray-600 text-white px-3 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 mr-2"
+                                >
+                                Details
+                              </button>
                             <button 
                               onClick={() => { 
-                                if (service._id) { 
-                                  navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${service._id}`); 
-                                } else {
-                                  console.error('Home - service missing _id', service);
+                                const sid = service._id?.toString() || service.id;
+                                if (sid) { 
+                                  navigate(`/${currentLanguage === 'en' ? '' : currentLanguage + '/'}order/${sid}`); 
                                 }
                               }}
                               className="relative z-30 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-cyan-500/30 flex items-center gap-1.5 group/btn"
