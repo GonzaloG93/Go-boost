@@ -55,11 +55,13 @@ export const SocketProvider = ({ children }) => {
       
       devLog('🔌 Inicializando conexión socket...');
 
-      const socketUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
       
+      
+      const socketUrl = (import.meta.env.VITE_API_URL || 'https://api.gonboost.com').replace('/api', '');
+
       const socket = io(socketUrl, {
         auth: { token: token },
-        transports: ['polling', 'websocket'],
+        transports: ['websocket'],
         autoConnect: true,
         forceNew: true, // 👈 Siempre fuerza una nueva conexión para evitar el error 400
         reconnection: true,
