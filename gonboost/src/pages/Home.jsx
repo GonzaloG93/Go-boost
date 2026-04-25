@@ -1,4 +1,4 @@
-// src/pages/Home.jsx - VERSIÓN CORREGIDA (SECCIÓN FEATURES COMPLETA y extracción robusta)
+// src/pages/Home.jsx - VERSIÓN CORREGIDA (SECCIÓN FEATURES COMPLETA y extracción simple)
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -158,29 +158,11 @@ const Home = () => {
       setLoading(true);
 
       const response = await axios.get('/boosts');
-      console.log('Response data:', response.data); // 👈 Para depurar
+      // ✅ La API devuelve directamente un array
+      const servicesData = Array.isArray(response.data) ? response.data : [];
+      const availableServices = servicesData.filter(service => service.available !== false && service.isActive !== false);
 
-      // ✅ Extracción robusta (soporta cualquier estructura)
-      let servicesData;
-      if (Array.isArray(response.data)) {
-        servicesData = response.data;
-      } else if (Array.isArray(response.data?.data)) {
-        servicesData = response.data.data;
-      } else if (Array.isArray(response.data?.services)) {
-        servicesData = response.data.services;
-      } else {
-        servicesData = [];
-      }
-
-      // Filtramos y aseguramos que todos tengan _id
-      const availableServices = servicesData
-        .filter(service => service.available !== false && service.isActive !== false)
-        .map(service => ({
-          ...service,
-          _id: service._id || service.id || btoa(service.name + service.serviceType).substring(0, 24)
-        }));
-
-      console.log('Home services with _id:', availableServices); // 👈 Verificar en consola
+      console.log('Home services:', availableServices);
 
       setServices(availableServices);
       setFilteredServices(availableServices);
