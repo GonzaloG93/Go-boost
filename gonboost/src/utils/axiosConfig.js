@@ -2,7 +2,8 @@
 import axios from 'axios';
 
 // ✅ Vite cargará estas variables desde el panel de Render
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = 'https://api.gonboost.com/api';
+
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL;
 
 console.log('🌐 API conectada a:', API_URL);
