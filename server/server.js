@@ -1,4 +1,4 @@
-// backend/server.js - VERSIÓN FINAL PARA PRODUCCIÓN (ARQUITECTURA LIMPIA)
+// backend/server.js
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
@@ -13,8 +13,7 @@ import dotenv from 'dotenv';
 console.log('🔄 Loading environment variables...');
 dotenv.config();
 
-// Importaciones propias limpias
-import corsOptions from './middleware/cors.js';
+import corsOptions from './middleware/cors.js';  // ✅ Ahora SÍ se usa
 import { setupSocketIO } from './socket/socket.js';
 import { socketMiddleware } from './middleware/socketMiddleware.js';
 
@@ -35,24 +34,14 @@ const isProduction = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
-// ================= MIDDLEWARE BÁSICO Y CORS =================
-// Configuración CORS robusta para Express
-app.use(cors({
-  origin: [
-    "https://gonboost.com",
-    "https://www.gonboost.com",
-    "https://gonboost-frontend.onrender.com",
-    "http://localhost:5173",
-    "http://localhost:3000",
-    process.env.FRONTEND_URL
-  ].filter(Boolean),
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range']
-}));
+// ================= CORS — FUENTE ÚNICA =================
+// ✅ FIX: usar corsOptions de cors.js, no una config inline duplicada
+app.use(cors(corsOptions));
 
-// Middleware para logging de requests en desarrollo
+// Manejar preflight OPTIONS explícitamente (crucial para Socket.IO)
+app.options('*', cors(corsOptions));
+
+// ================= LOGGING =================
 if (!isProduction) {
   app.use((req, res, next) => {
     console.log(`${req.method} ${req.path} - Origin: ${req.get('origin')}`);
@@ -60,62 +49,49 @@ if (!isProduction) {
   });
 }
 
+// ================= BODY PARSING =================
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Middleware de producción
+// ================= PRODUCCIÓN =================
 if (isProduction) {
-  app.use(helmet({ 
+  app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
-    contentSecurityPolicy: false // Desactivar CSP si causa problemas con Socket.IO
+    contentSecurityPolicy: false
   }));
   app.use(compression());
-  
-  // Rate limiting más permisivo para producción
-  const limiter = rateLimit({ 
-    windowMs: 15 * 60 * 1000, // 15 minutos
-    max: 1000, // límite por IP
-    message: {
-      success: false,
-      message: 'Demasiadas solicitudes, intente de nuevo más tarde'
-    },
+
+  const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 1000,
+    message: { success: false, message: 'Demasiadas solicitudes, intente de nuevo más tarde' },
     standardHeaders: true,
     legacyHeaders: false
   });
   app.use('/api/', limiter);
 }
 
-// ================= INICIALIZAR SOCKET.IO =================
+// ================= SOCKET.IO =================
 const io = setupSocketIO(server);
-
-// Inyectamos la instancia en Express para usarla en los controladores
 app.use(socketMiddleware(io));
 
-// Middleware adicional para rutas de soporte (namespace específico)
 app.use('/api/support', (req, res, next) => {
-  if (io) {
-    req.ticketNamespace = io.of('/tickets');
-  }
+  if (io) req.ticketNamespace = io.of('/tickets');
   next();
 });
 
 // ================= RUTAS =================
-// Ruta raíz informativa
+// ✅ FIX: separar rutas /api para evitar colisiones
 app.get('/', (req, res) => {
   res.json({
     success: true,
     message: 'GonBoost API funcionando correctamente',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
-    endpoints: {
-      health: '/health',
-      api: '/api',
-      docs: '/api/docs'
-    }
+    endpoints: { health: '/health', api: '/api' }
   });
 });
 
-// Health check detallado
 app.get('/health', (req, res) => {
   const healthData = {
     success: true,
@@ -132,25 +108,23 @@ app.get('/health', (req, res) => {
       rss: Math.round(process.memoryUsage().rss / 1024 / 1024) + 'MB'
     }
   };
-
   if (mongoose.connection.readyState !== 1) {
     healthData.status = 'degraded';
     return res.status(503).json(healthData);
   }
-
   res.status(200).json(healthData);
 });
 
-// Rutas de la aplicación
-app.use('/api', supportRoutes);
+// ✅ FIX: support ANTES de apiRoutes para evitar que /api catch-all lo tape
+app.use('/api/support', supportRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api', apiRoutes);
 app.use('/api/privacy-policy', privacyRoutes);
 app.use('/api/seo', seoRoutes);
+app.use('/api', apiRoutes);  // general va último
 app.use('/', sitemapRoutes);
 
-// ================= MANEJO DE ERRORES 404 =================
-app.use((req, res, next) => {
+// ================= 404 =================
+app.use((req, res) => {
   res.status(404).json({
     success: false,
     message: `Ruta no encontrada: ${req.method} ${req.originalUrl}`,
@@ -158,36 +132,18 @@ app.use((req, res, next) => {
   });
 });
 
-// ================= MANEJO GLOBAL DE ERRORES =================
+// ================= ERROR HANDLER =================
 app.use((err, req, res, next) => {
   console.error('❌ Error no manejado:', err);
-  
-  // Error de MongoDB
   if (err.name === 'MongoError' || err.name === 'MongoServerError') {
-    return res.status(503).json({
-      success: false,
-      message: 'Error de base de datos',
-      error: isProduction ? 'Database error' : err.message
-    });
+    return res.status(503).json({ success: false, message: 'Error de base de datos', error: isProduction ? 'Database error' : err.message });
   }
-
-  // Error de validación
   if (err.name === 'ValidationError') {
-    return res.status(400).json({
-      success: false,
-      message: 'Error de validación',
-      errors: Object.values(err.errors).map(e => e.message)
-    });
+    return res.status(400).json({ success: false, message: 'Error de validación', errors: Object.values(err.errors).map(e => e.message) });
   }
-
-  // Error de JWT
   if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
-    return res.status(401).json({
-      success: false,
-      message: 'Token inválido o expirado'
-    });
+    return res.status(401).json({ success: false, message: 'Token inválido o expirado' });
   }
-
   res.status(err.status || 500).json({
     success: false,
     message: isProduction ? 'Error interno del servidor' : err.message,
@@ -208,102 +164,55 @@ const connectDB = async () => {
       retryWrites: true,
       w: 'majority'
     };
-
-    mongoose.connection.on('connected', () => {
-      console.log('✅ Mongoose connected to MongoDB');
-    });
-
-    mongoose.connection.on('error', (err) => {
-      console.error('❌ Mongoose connection error:', err);
-    });
-
+    mongoose.connection.on('connected', () => console.log('✅ Mongoose connected to MongoDB'));
+    mongoose.connection.on('error', (err) => console.error('❌ Mongoose connection error:', err));
     mongoose.connection.on('disconnected', () => {
-      console.warn('⚠️ Mongoose disconnected from MongoDB');
-      if (isProduction) {
-        console.log('🔄 Attempting to reconnect...');
-        setTimeout(connectDB, 5000);
-      }
+      console.warn('⚠️ Mongoose disconnected');
+      if (isProduction) setTimeout(connectDB, 5000);
     });
-
     await mongoose.connect(process.env.MONGODB_URI, options);
     console.log('✅ MongoDB connected successfully');
-    
     return true;
   } catch (error) {
     console.error('❌ Error connecting to MongoDB:', error.message);
-    if (isProduction) {
-      console.log('🔄 Retrying in 10 seconds...');
-      setTimeout(connectDB, 10000);
-    } else {
-      process.exit(1);
-    }
+    if (isProduction) { setTimeout(connectDB, 10000); } else { process.exit(1); }
     return false;
   }
 };
 
-// ================= START SERVER =================
+// ================= START =================
 const startServer = async () => {
   try {
     await connectDB();
-    
     server.listen(PORT, '0.0.0.0', () => {
       console.log('='.repeat(50));
       console.log(`🚀 Server running on port ${PORT}`);
       console.log(`🔧 Mode: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🌐 Frontend URL: ${FRONTEND_URL}`);
       console.log(`📡 Socket.IO ready`);
-      console.log(`🔗 Health check: http://localhost:${PORT}/health`);
+      console.log(`🔗 Health: http://localhost:${PORT}/health`);
       console.log('='.repeat(50));
     });
-
-    // Manejo de errores del servidor HTTP
     server.on('error', (error) => {
       if (error.syscall !== 'listen') throw error;
-      
-      switch (error.code) {
-        case 'EACCES':
-          console.error(`❌ Port ${PORT} requires elevated privileges`);
-          process.exit(1);
-          break;
-        case 'EADDRINUSE':
-          console.error(`❌ Port ${PORT} is already in use`);
-          process.exit(1);
-          break;
-        default:
-          throw error;
-      }
+      if (error.code === 'EACCES') { console.error(`❌ Port ${PORT} requires elevated privileges`); process.exit(1); }
+      if (error.code === 'EADDRINUSE') { console.error(`❌ Port ${PORT} is already in use`); process.exit(1); }
+      throw error;
     });
-
   } catch (error) {
     console.error('❌ Critical error starting server:', error);
     process.exit(1);
   }
 };
 
-// ================= MANEJO DE SEÑALES DEL SISTEMA =================
-// Graceful shutdown
+// ================= GRACEFUL SHUTDOWN =================
 const gracefulShutdown = async (signal) => {
-  console.log(`\n📴 ${signal} received. Starting graceful shutdown...`);
-  
+  console.log(`\n📴 ${signal} received. Shutting down...`);
   try {
-    // Cerrar Socket.IO
-    if (io) {
-      console.log('🔌 Closing Socket.IO connections...');
-      io.close();
-    }
-    
-    // Cerrar servidor HTTP
-    await new Promise((resolve) => {
-      server.close(() => {
-        console.log('🚫 HTTP server closed');
-        resolve();
-      });
-    });
-    
-    // Desconectar MongoDB
+    if (io) { console.log('🔌 Closing Socket.IO...'); io.close(); }
+    await new Promise((resolve) => server.close(() => { console.log('🚫 HTTP server closed'); resolve(); }));
     await mongoose.connection.close(false);
     console.log('📦 MongoDB connection closed');
-    
     console.log('✅ Graceful shutdown completed');
     process.exit(0);
   } catch (error) {
@@ -312,23 +221,12 @@ const gracefulShutdown = async (signal) => {
   }
 };
 
-// Capturar señales de terminación
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
-// Manejo de errores no capturados
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
-});
-
+process.on('unhandledRejection', (reason, promise) => console.error('❌ Unhandled Rejection:', promise, reason));
 process.on('uncaughtException', (error) => {
   console.error('❌ Uncaught Exception:', error);
-  if (isProduction) {
-    console.log('⚠️ Attempting graceful shutdown after uncaught exception...');
-    gracefulShutdown('uncaughtException');
-  } else {
-    process.exit(1);
-  }
+  if (isProduction) { gracefulShutdown('uncaughtException'); } else { process.exit(1); }
 });
 
 startServer();
