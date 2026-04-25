@@ -6,10 +6,7 @@ const API_URL = import.meta.env.VITE_API_URL ||
     ? 'http://localhost:5000' 
     : 'https://api.gonboost.com/api'); // ✅ Mantiene /api para rutas REST
 
-const axiosInstance = axios.create({
-  baseURL: API_URL,
-  withCredentials: true,
-});
+
 
 // ✅ Modo desarrollo
 const hostname = window.location.hostname;
